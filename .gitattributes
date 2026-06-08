@@ -1,2 +1,3075 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+using Microsoft.Data.SqlClient;
+using Microsoft.JSInterop;
+using Microsoft.AspNetCore.Components;
+using Syncfusion.Blazor.Popups;
+using SyncfusionBlazorServerSidebarMenu.Data;
+using SyncfusionBlazorServerSidebarMenu.Data.DAO;
+using SyncfusionBlazorServerSidebarMenu.Models;
+using System.Timers;
+
+namespace SyncfusionBlazorServerSidebarMenu.Components
+{
+    public partial class ComponentRDV
+    {
+        private string Tex = "", default_oper = "";
+        private bool oper_super;
+        private int client_no = 0;
+
+        MessagesToast MessagesToast;
+        Monitoring monitoring = new Monitoring();
+        DialogRechercheAppel DialogRechercheAppel;
+        SyncfusionBlazorServerSidebarMenu.Components.DialogGestionAdresse DialogGestionAdresseDispatch;
+        DialogVoyage DialogVoyage;
+        DialogMessageBox DialogMessage;
+        Syncfusion.Blazor.DropDowns.SfComboBox<string, Clad> AvncCombo;
+        Syncfusion.Blazor.DropDowns.SfComboBox<string, Clad> ComboNomAdr;
+        SfDialog DialogModifyRdv, DialogAppelRemorque, DialogAppelDriver, DialogHourlyCall, DialogSoutHoraire, DialogChoixAppel, DialogChoixAppelEmpl, DialogChoixAdresse, DialogMSGBoxRemarque;
+        Syncfusion.Blazor.Grids.SfGrid<Appels> DataGrid_Rdv;
+        List<Appels> GridData_Rdv = new List<Appels>();
+        Syncfusion.Blazor.Grids.SfGrid<Appel> GridVoyage = new Syncfusion.Blazor.Grids.SfGrid<Appel>();
+        List<Appel> VoyageAppels = new List<Appel>();
+        Syncfusion.Blazor.DropDowns.SfMultiSelect<string[], List_Clients> DataGridTableRepart;
+        Syncfusion.Blazor.DropDowns.SfMultiSelect<string[], List_Clients> DataGridClients;
+        bool DataGridClients1_aff = true, dt_fin_rech1_aff = true, rech_appel_bo_go1_aff = true, DataGridRDV_aff = true, DataGridRDV_Appel_aff = true, DataGridRDV_Conn_aff = true,
+            DataGridRDV_Remorque_aff = true, DataGridRDV_Sout_aff = true, DataGridRDV_RDV_aff = true, DataGridRDV_Ville_aff = true, DataGridRDV_Comm_aff = true, DataGridRDV_Client_aff = true;
+        bool dt_fin_rech1_mod = true, rech_appel_bo_go1_mod, DataGridClients1_mod, modifChauffeur = true, modifFournisseur = true, modiftrailer = true;
+        bool double_click, Fini, EndRdvD, DateTimeDebut = true, Toolbox_Chauffeur = true, Toolbox_Fournisseur = false, GridVoyageSelect, popupToolsAppel, BlockBindValue = true, KeepOptionDispatch = true;
+        bool Afficher_Dialog_rech, Afficher_Dialog_voy, Afficher_Dialog_adr, filtrerRecherche;
+        string liste_TableRepart = "", liste_client = "", sout2 = "", currentNewRemorque, currentNewChauffeur, currentAppelId, currentOldChauffeur, appel_hor, appel_id_hor,
+            titreChoixAction, Toolbox_cb_chaufour = Resources.SfResources.Driver, choixChauffeur, choixFournisseur, choixRemorque, displayGoogleDispatch = "none",
+            CurrentChoixDispatch = "Annuaire", CurrentChoixModif = "Annuaire", adrAvancer = "", AddressValueDispatch = "", ChoixAdresse = "", EmplClad, DRemarque = "", DRemarqueInterne = "", DNote = "";
+        string currentChauffeur, currentRemorque = "", currentDispatch, currentFournisseur, currentAction;
+        string DialogModifyRdvX, DialogModifyRdvY, DialogChoixAppelX, DialogChoixAppelY, DialogChoixAdresseX, DialogChoixAdresseY;
+        int GridRowHeightAppel = 20;
+        DateTime? dt_fin_rech = DateTime.Now, DateRdv = new(), rdvD = new(), rdvFinD = DateTime.Now, currentDate;
+        Rdv currentRdv = new Rdv();
+        Appels currentNewAppel, currentAppel;
+        Appel currentLiv = new(), currentApp = new();
+        Clad AvancerClad = new Clad(), currentCLad = new Clad();
+        id_val currentHourlySout = new();
+        List<List_Clients> GridTableRepart = new List<List_Clients>();
+        List<List_Clients> GridClients = new List<List_Clients>();
+        List<veh> Remorques = new List<veh>();
+        List<Clad> ListAdresseDispatch = new List<Clad>();
+        List<Chauffeur> ListChauffeurs = new List<Chauffeur>();
+        List<Chauffeur> ListFournisseur = new List<Chauffeur>();
+        List<string> ListChauffeursString = new List<string>();
+        List<Emplacements> emplacements = new List<Emplacements>();
+        private List<id_val> appel_hor_voy = new();
+        private List<id_val> statuts_CUE = new List<id_val>();
+        private List<id_val> statuts_LIV = new List<id_val>();
+        System.Timers.Timer InputTimerDispatch = new System.Timers.Timer();
+        List<string> ListRemorque = new List<string>();
+        List<string> table_repart = new List<string>();
+        List<string> dt_chaufour = new List<string>() { Resources.SfResources.Driver, Resources.SfResources.Providers };
+        List<string> TypeRdvD = new List<string>() { Resources.SfResources.At, Resources.SfResources.Up_To, Resources.SfResources.Between, Resources.SfResources.From_Time };
+        List<string> statutChauffeur = new List<string> { Resources.SfResources.New, Resources.SfResources.Preassign_Driver, Resources.SfResources.Assign_Driver };
+        List<string> statutTrailer = new List<string> { Resources.SfResources.New, Resources.SfResources.Preassign_Trailer, Resources.SfResources.Assign_Trailer };
+        List<string> statutFournisseur = new List<string>() { Resources.SfResources.New, Resources.SfResources.Preassign_Provider, Resources.SfResources.Assign_Provider };
+        List<string> type = new List<string>() { "LIV", "Drop", "Switch" };
+
+        private Dictionary<string, object> ButtonRefresh = new Dictionary<string, object>()
+        {
+            { "title", Resources.SfResources.Refresh}
+        };
+        private Dictionary<string, object> ButtonResizeGrid = new Dictionary<string, object>()
+        {
+            { "title", Resources.SfResources.ResizeGrid}
+        };
+        private Dictionary<string, object> AutoComplete = new Dictionary<string, object>() { { "autocomplete", "nope" } };// JSR 2021-06-10
+
+        [Parameter] public EventCallback<string> UpdateAppelVoy { get; set; } //20211223 -PB-
+
+        public async Task RefreshGrid()
+        {
+            await Task.Delay(200);
+            await DataGrid_Rdv.Refresh();
+            await DataGrid_Rdv.AutoFitColumnsAsync();
+        }
+        private string GetCouleurRemorque(Appels current)
+        {
+            string couleur = "";
+            try
+            {
+
+                if (current.statut == "pré-ass")
+                {
+                    couleur = "Cell_lightyellow";
+                }
+
+
+                if (current.status_remorque == "0") //PN 2021/04/21
+                {
+                    couleur = "Cell_lightyellow";
+                }
+                else if (current.status_remorque == "2")
+                {
+                    couleur = "Cell_Yellow";
+                }
+
+
+            }
+            catch (Exception xx)
+            {
+                MessagesToast.ErrorToast(xx.ToString());
+            }
+            return couleur;
+        }
+        private List<string> GetCouleurStatus(List<string> statut, string sout)
+        {
+            List<string> Lstcolor = new List<string>();
+            if (statut != null)
+            {
+                foreach (string item in statut)
+                {
+                    switch (MAINClass.from_statut(item))
+                    {
+                        case "1":
+                            {
+                                Lstcolor.Add("Cell_Khaki");
+                                //if (sout != null && sout != "" && sout != "0") //BUG quand la condition n'est pas rempli ADM 20201002
+                                //{
+                                //    Lstcolor.Add("Cell_Khaki");
+                                //}
+                                break;
+                            }
+                        case "2":
+                            {
+                                Lstcolor.Add("Cell_Yellow");
+                                break;
+                            }
+                        case "3":
+                            {
+                                Lstcolor.Add("Cell_PowderBlue");
+                                break;
+                            }
+                        case "4":
+                            {
+                                Lstcolor.Add("Cell_Blue");
+                                break;
+                            }
+                        case "5":
+                            {
+                                //Lstcolor.Add("Cell_Aqua");
+                                Lstcolor.Add("Cell_Khaki");
+                                break;
+                            }
+                        case "6":
+                            {
+                                Lstcolor.Add("Cell_Spring");
+                                break;
+                            }
+                        case "7":
+                            {
+                                Lstcolor.Add("Cell_YellowGreen");
+                                break;
+                            }
+                        case "8":
+                            {
+                                Lstcolor.Add("Cell_Red");
+                                break;
+                            }
+                        default:
+                            Lstcolor.Add("Cell_white");
+                            break;
+                    }
+                }
+            }
+            return Lstcolor;
+        }
+        private Tuple<string, string> GetCssClass(string value, string type) //JSR 2021-09-17
+        {
+            string ReparType = "";
+            string CssClass = "";
+            if (value.Trim() != "0" && value.Trim() != "")  // JSR 2021-09-17
+            {
+                string[] immobiliser = value.Split(";");
+                if (immobiliser.Length == 3 && immobiliser[2].Trim() != "0")//if (immobiliser.Length == 2 && immobiliser[1].Trim() != "0") //exemple-> "Toit;Sep 17 2021  7:08AM"
+                {
+                    ReparType = immobiliser[1];//ReparType = immobiliser[0];
+                    if (type == "Background-color")
+                    {
+                        CssClass = "BackgroundRed";
+                    }
+                    else
+                    {
+                        CssClass = "RedBorder";//JSR 2021-09-22
+                    }
+                }
+                else //exemple-> "Toit;0"
+                {
+                    ReparType = immobiliser[1];//ReparType = immobiliser[0];
+                    if (type == "Background-color")
+                    {
+                        CssClass = "BackgroundOrange";
+                    }
+                    else
+                    {
+                        CssClass = "OrangeBorder";//JSR 2021-09-22
+                    }
+                }
+            }
+            return new Tuple<string, string>(CssClass, ReparType);
+        }
+        private string GetDriverColor(Appels appel, int i)
+        {
+            string color = "";
+            try
+            {
+                if (appel.liste_dest_logged_in != null)
+                {
+                    if (appel.liste_dest_logged_in[i].Trim() == "1")
+                    {
+                        color = "e-grid Cell_YellowGreen";
+                    }
+                    if (appel.liste_dest_logged_in[i].Trim() == "0" && appel.liste_dest_sout[i] != "")
+                    {
+                        color = "e-grid Cell_Red";
+                    }
+                }
+
+            }
+
+            catch (Exception xx)
+            {
+                MessagesToast.ErrorToast(xx.ToString());
+            }
+            return color;
+        }
+        private void StatusToStatusNo(Appel appel)
+        {
+            appel.statut = MAINClass.statut(appel.statut_no);
+            StateHasChanged();
+        }
+        private async Task renderComporent()
+        {
+            StateHasChanged();
+            await Task.Delay(2000);
+        }
+        private void ResizeAppel(string icon)
+        {
+            switch (icon)
+            {
+                case "e-small-icon":
+                    GridRowHeightAppel = 60;
+                    break;
+                case "e-medium-icon":
+                    GridRowHeightAppel = 40;
+                    break;
+                case "e-big-icon":
+                    GridRowHeightAppel = 20;
+                    break;
+            }
+        }
+        public void SetOptionDispatch(bool value)
+        {
+            KeepOptionDispatch = value;
+            StateHasChanged();
+        }
+        public async void SetOrdreRDV()
+        {
+            try
+            {
+
+
+                List<string> fields = await DataGrid_Rdv.GetColumnFieldNamesAsync();
+                List<string> ordre = new() { "serv" };
+                using (SqlConnection cnx = new(Tex))
+                {
+                    cnx.Open();
+                    SqlCommand command = new("select nom_objet from oper_menu_id_objets(nolock) where oper=" + default_oper + " and supp=0 and id_no in (select id from oper_mnu(NOLOCK) where nom_menu='Module' and nom= 'Répartition') and nom_objet like '%DataGridRDV%' and aff=1 order by ordre", cnx);
+                    SqlDataReader reader = command.ExecuteReader();
+                    while (reader.Read())
+                    {
+                        switch (reader["nom_objet"].ToString())
+                        {
+                            case "DataGridRDV.Appel":
+                                if (fields.Contains("appel"))
+                                {
+                                    ordre.Add("appel");
+                                }
+                                break;
+                            case "DataGridRDV.Conn":
+                                if (fields.Contains("no_conn"))
+                                {
+                                    ordre.Add("no_conn");
+                                }
+                                break;
+                            case "DataGridRDV.Remorque":
+                                if (fields.Contains("remorque"))
+                                {
+                                    ordre.Add("remorque");
+                                }
+                                break;
+                            case "DataGridRDV.Sout":
+                                if (fields.Contains("value_ori_sout"))
+                                {
+                                    ordre.Add("value_ori_sout");
+                                }
+                                break;
+                            case "DataGridRDV.RDV":
+                                if (fields.Contains("dt"))
+                                {
+                                    ordre.Add("dt");
+                                }
+                                break;
+                            case "DataGridRDV.Ville":
+                                if (fields.Contains("value_ori_ville"))
+                                {
+                                    ordre.Add("value_ori_ville");
+                                }
+                                break;
+                            case "DataGridRDV.Commentaire":
+                                if (fields.Contains("Remarque"))
+                                {
+                                    ordre.Add("Remarque");
+                                }
+                                break;
+                            case "DataGridRDV.Client":
+                                if (fields.Contains("cli"))
+                                {
+                                    ordre.Add("cli");
+                                }
+                                break;
+                        }
+
+                    }
+                    reader.Close();
+                    cnx.Close();
+                }
+                if (DataGrid_Rdv != null && ordre.Count != 1)
+                {
+                    await DataGrid_Rdv.ReorderColumnsAsync(ordre, "id");
+                }
+            }
+            catch
+            {
+
+            }
+        }
+
+        private void annulerHourlyCall()//20220114 -PB-
+        {
+            appel_hor_voy.RemoveAt(appel_hor_voy.Count - 1);
+            DialogHourlyCall.HideAsync();
+            chaffeurHoraire();
+        }
+        private async void openDialogGestionAdresse() // JSR 2021-07-22
+        {
+            monitoring.SetButton("Afficher dialogue Gestion Adresse"); // JSR 2021-11-18
+            monitoring.AddMonitoring();// JSR 2021-11-18
+            if (!Afficher_Dialog_adr) // ADM 2021-10-13
+            {
+                Afficher_Dialog_adr = true;
+                await renderComporent();
+            }
+            DialogGestionAdresseDispatch.open("Dispatch");
+        }
+        private void voyageRemarqueDialog(Appels appel)
+        {
+            monitoring.SetButton("Afficher dialogue Remarque"); // JSR 2021-11-19
+            monitoring.AddMonitoring(); // JSR 2021-11-19
+            DRemarque = appel.Remarque;
+            DRemarqueInterne = appel.Remarque_inst;
+            DNote = appel.value_ori_comm;
+            DialogMSGBoxRemarque.ShowAsync();
+        }
+        private async Task afficher_dialog_choixAppel(Appels currentAppel, string currentAction, string titre)
+        {
+            try//20210329
+            {
+                monitoring.SetButton("Afficher dialogue ToolBox"); // JSR 2021-11-18
+                monitoring.AddMonitoring();// JSR 2021-11-18
+                GC.Collect(); //PN 2021/04/06 Nettoyage mémoire
+                popupToolsAppel = true;
+                choixChauffeur = "";
+                choixRemorque = "";
+                currentChauffeur = null;
+                currentRemorque = null;
+                currentRemorque = currentAppel.remorque;
+                //20210423 -PB- 
+                choixFournisseur = "";
+                currentFournisseur = null;
+                if (currentAppel.remorque == "0")
+                {
+                    currentRemorque = "";//20210427 " ";//currentRemorque = "None"; 20210216 -PB-
+                }
+                currentDispatch = null;
+                choixRemorque = null;
+                choixChauffeur = null;
+                firstOpenDialog = true;//JSR 2021-07-06
+                switch (currentAction)
+                {
+                    case "Pré-assigner Chauffeur":
+                        choixChauffeur = "preAsign";
+                        break;
+                    case "Pré-assigner Remorque":
+                        choixRemorque = "preAsign";
+                        break;
+                    case "Assigner Chauffeur":
+                        choixChauffeur = "Asign";
+                        break;
+                    case "Assigner Remorque":
+                        choixRemorque = "Asign";
+                        break;
+                }
+                this.currentAction = currentAction;
+                this.currentAppel = currentAppel;
+
+                //20210422 -PB-
+                Toolbox_cb_chaufour = Resources.SfResources.Driver;
+                Toolbox_Fournisseur = false;
+                Toolbox_Chauffeur = true;
+                titreChoixAction = @Resources.SfResources.Modify + " # " + currentAppel.appel;
+                //DialogChoixAppelX = DialogChoixAppel.Position.X;
+                //DialogChoixAppelY = DialogChoixAppel.Position.Y;
+                GridVoyageSelect = false;
+                await DialogChoixAppel.ShowAsync();
+                StateHasChanged();
+                load_appels();
+            }
+            catch (Exception ex)//20210329
+            {
+                MessagesToast.ErrorToast("Dispatch.afficher_dialog_choix ex: " + ex.ToString());//20210329
+            }
+        }
+        private async void chaffeurHoraire()//20220114 -PB-
+        {
+            try
+            {
+                if (appel_hor_voy.Count != 0)
+                {
+                    appel_hor = MAINClass.aff_rs(Tex, "appel_hor", "appel_no", "appel_supp", "0", "appel_date", appel_hor_voy[appel_hor_voy.Count - 1].texte, "appel_sout", appel_hor_voy[appel_hor_voy.Count - 1].ident);
+                    if (appel_hor != "" && appel_hor_voy[appel_hor_voy.Count - 1].emp == MAINClass.aff_rs(Tex, "appel_hor", "appel_cli", "appel_supp", "0", "appel_date", appel_hor_voy[appel_hor_voy.Count - 1].texte, "appel_sout", appel_hor_voy[appel_hor_voy.Count - 1].ident))
+                    {
+                        await Task.Delay(1000);
+                        //appel_id_hor = appel_hor_voy[appel_hor_voy.Count - 1].id;
+                        currentHourlySout = appel_hor_voy[appel_hor_voy.Count - 1];
+                        DialogSoutHoraire.ShowAsync();
+                    }
+                    //20220118 -PB-
+                    else if (appel_hor == "" && MAINClass.aff_rs(Tex, "sout", "sout_travail", "sout_no", appel_hor_voy[appel_hor_voy.Count - 1].ident, "sout_del", "0", "sout_actif", "1") == "Horaire")
+                    {
+                        openHourlyDialog(appel_hor_voy[appel_hor_voy.Count - 1]);
+                    }
+                    else
+                    {
+                        appel_id_hor = appel_hor_voy[appel_hor_voy.Count - 1].id;//20220117 -PB-
+                        SqlConnection conn = new(Tex);
+                        SqlCommand command = new("select  appel_hor,appel_no,appel_Seq from voyages(nolock) where appel_id = " + appel_id_hor, conn);
+                        conn.Open();
+                        SqlDataReader reader = command.ExecuteReader();
+                        if (reader.Read())
+                        {
+                            MAINClass.suivi_voyages(Tex, appel_id_hor, "Appel_hor", "0", reader["appel_hor"].ToString(), default_oper, reader["appel_no"].ToString(), reader["appel_seq"].ToString());
+                        }
+                        reader.Close();
+                        conn.Close();
+                        appel_hor_voy.RemoveAt(appel_hor_voy.Count - 1);
+                        chaffeurHoraire();
+                    }
+                }
+            }
+            catch (Exception xx)
+            {
+                MessagesToast.ErrorToast(xx.ToString());
+                appel_hor_voy = new();//20220117 -PB-
+            }
+        }
+        private void fermer_msgbox(SfDialog args)
+        {
+            monitoring.SetBtnCloseDialog(); // JSR 2021-11-18
+            monitoring.AddMonitoring();// JSR 2021-11-18
+            args.HideAsync();
+        }
+        private void NewDriver(Appels app, string Appel_id, string sout)
+        {
+            currentNewAppel = app;
+            currentAppelId = Appel_id;
+            monitoring.SetButton("Afficher dialogue nouveau chauffeur"); // JSR 2021-11-18
+            monitoring.AddMonitoring();// JSR 2021-11-18
+            try
+            {
+                if (sout.Trim() != "0")
+                {
+                    string prenom = sout.Split(' ')[0];
+                    string nom = sout.Split(' ')[1];
+                    SqlConnection conn = new SqlConnection(Tex);
+                    conn.Open();
+                    //string sql = "select sout_no from sout where sout_prenom='" + prenom + "' and sout_del=0 and sout_actif=1 and sout_nom='" + nom + "'"; 20210504 -PB-
+                    string sql = "select sout_no from sout(nolock) where sout_prenom='" + prenom + "' and sout_del=0 and sout_nom='" + nom + "'";
+                    SqlCommand command3 = new SqlCommand(sql, conn);
+                    SqlDataReader Reader = command3.ExecuteReader();
+                    if (Reader.Read())
+                    {
+                        currentNewChauffeur = Reader["sout_no"].ToString();
+                        currentOldChauffeur = Reader["sout_no"].ToString();
+                        DialogAppelDriver.ShowAsync();
+                    }
+                    conn.Close(); conn.Dispose(); conn = null;
+                }
+                else
+                {
+                    currentNewChauffeur = sout;
+                    currentOldChauffeur = sout;
+                    DialogAppelDriver.ShowAsync();
+                }
+            }
+            catch (Exception xx)
+            {
+                MessagesToast.ErrorToast(xx.ToString());
+            }
+        }
+        private void SaveNewDriver()
+        {
+            monitoring.SetButton("Modifier Chauffeur"); // JSR 2021-11-18
+            monitoring.AddMonitoring();// JSR 2021-11-18
+            if (val_Sout(currentNewChauffeur, Convert.ToBoolean(MAINClass.aff_rs(Tex, "appel_voy", "appel_mat_danger", "appel_no", currentNewAppel.appel))))//20210526 if (val_Sout(currentNewChauffeur))
+            {
+                if (currentNewChauffeur != null)
+                {
+                    if (currentNewChauffeur != "0")
+                    {
+                        int seq = MAINClass.GetSequence(Convert.ToInt32(currentNewChauffeur), MAINClass.aff_rs(Tex, "voyages", "appel_dt_deb", "appel_id", currentAppelId), Tex);//20210804 prendre appel_dt_deb de l'action !!! MAINClass.GetSequence(Convert.ToInt32(currentNewChauffeur), dt_fin_rech.Value.ToString("yyyyMMdd"), Tex);
+                        MAINClass.suivi_voyages(Tex, currentAppelId, "appel_seq_sout", seq.ToString(), "0", default_oper, currentNewAppel.appel, "0");
+                        MAINClass.suivi_voyages(Tex, currentAppelId, "appel_statut", "2", "0", default_oper, currentNewAppel.appel, "0");
+                    }
+                    else
+                    {
+                        MAINClass.suivi_voyages(Tex, currentAppelId, "appel_statut", "0", "2", default_oper, currentNewAppel.appel, "0");
+                    }
+                    MAINClass.suivi_voyages(Tex, currentAppelId, "Appel_sout", currentNewChauffeur, currentOldChauffeur, default_oper, currentNewAppel.appel, "0");
+                    string currentAppelDate = MAINClass.aff_rs(Tex, "voyages", "Appel_dt_deb", "appel_id", currentAppelId);
+                    appel_hor_voy.Add(new id_val() { id = currentAppelId, ident = currentNewChauffeur, texte = currentAppelDate, emp = currentNewAppel.cli });
+                    chaffeurHoraire();//20220114 -PB-
+                    MessagesToast.show_message();
+                    update_appel_voy(currentNewAppel.appel);
+                    DialogAppelDriver.HideAsync();
+                }
+            }
+        }
+        private async void NewRemorque(Appels app)
+        {
+            currentNewAppel = app;
+            currentNewRemorque = app.remorque.Trim(); // ADM2022-03-17
+            monitoring.SetButton("Afficher dialogue Remorque"); // JSR 2021-11-18
+            monitoring.AddMonitoring();// JSR 2021-11-18
+            if (currentNewRemorque.Trim() == "0")
+            {
+                currentNewRemorque = "";//20210427 Resources.SfResources.None;
+            }
+            await DialogAppelRemorque.ShowAsync();
+        }
+        private void SaveNewRemorque()
+        {
+            monitoring.SetButton("Modifier Remorque"); // JSR 2021-11-18
+            monitoring.AddMonitoring("voyage", currentNewAppel.appel);// JSR 2021-11-18
+
+            //  MAINClass.suivi_voy(Tex, currentNewAppel.id, "Appel_remorque", currentNewRemorque, "0", default_oper, currentNewAppel.appel);
+            if (String.IsNullOrWhiteSpace(currentNewRemorque))//20210427 if (currentNewRemorque == Resources.SfResources.None)
+            {
+                currentNewRemorque = "0";
+            }
+            SqlConnection conn = new SqlConnection(Tex);
+            conn.Open();
+            string sql = "select * from voyages(nolock) where Appel_supp=0 and appel_no=" + currentNewAppel.appel;
+            SqlCommand command = new SqlCommand(sql, conn);
+            SqlDataReader Reader = command.ExecuteReader();
+            while (Reader.Read())
+            {
+                if (currentNewRemorque != "0")
+                {
+                    MAINClass.suivi_voyages(Tex, Reader["Appel_id"].ToString(), "appel_statut_remorque", "2", "0", default_oper, currentNewAppel.appel, Reader["Appel_seq"].ToString());
+                }
+                else
+                {
+                    MAINClass.suivi_voyages(Tex, Reader["Appel_id"].ToString(), "appel_statut_remorque", "0", "2", default_oper, currentNewAppel.appel, Reader["Appel_seq"].ToString());
+                }
+                MAINClass.suivi_voyages(Tex, Reader["Appel_id"].ToString(), "Appel_remorque", currentNewRemorque, currentNewAppel.remorque, default_oper, currentNewAppel.appel, Reader["Appel_seq"].ToString());
+            }
+            conn.Close(); conn.Dispose(); conn = null;
+            MessagesToast.show_message();
+            update_appel_voy(currentNewAppel.appel);
+            DialogAppelRemorque.HideAsync();
+
+        }
+        private async void openHourlyDialog(id_val ajout)//20220118 -PB-
+        {
+            currentHourlySout = ajout;
+            await DialogHourlyCall.ShowAsync();
+        }
+        private void OpenModifyRdv(Rdv Rdv)
+        {
+            monitoring.SetButton("Afficher dialogue Modifier Rendez-Vous"); // JSR 2021-11-18
+            monitoring.AddMonitoring();// JSR 2021-11-18
+            DateTimeDebut = true;
+
+            DialogModifyRdv.ShowAsync();
+            currentRdv = Rdv;
+            if (Rdv.Date != null)
+            {
+                DateRdv = DateTime.Parse(DateTime.Now.ToString("yyyy") + "-" + Rdv.Date.Split(" ")[0]);
+                if (Rdv.Date.Split(" ")[1].Length == 7) //Jusqu'à
+                {
+                    EndRdvD = true;
+                    rdvD = DateTime.Parse("00:00");
+                    rdvFinD = DateTime.Parse((Rdv.Date.Split(" ")[1]).Split("-")[1]);
+                    DateTimeDebut = false;
+                }
+                if (Rdv.Date.Split(" ")[1].Length > 7)//a partir
+                {
+                    rdvD = DateTime.Parse((Rdv.Date.Split(" ")[1]).Split("-")[0]);
+                }
+                if (Rdv.Date.Split(" ")[1].Length == 5)//A
+                {
+                    rdvD = DateTime.Parse(Rdv.Date.Split(" ")[1]);
+                }
+                if (Rdv.DateFin != null && Rdv.DateFin != "" && Rdv.TypeRdv == Resources.SfResources.Between) //entre
+                {
+                    EndRdvD = true;
+                    rdvFinD = DateTime.Parse(MAINClass.heure(Rdv.DateFin));
+                }
+            }
+            else if (Rdv.Appel_date != null) //PN 2021/02/16 Ajout prise en charge Appel_date
+            {
+                //20220901 doit prendre en charge si Rdv.Appel_date="00:00" !!!
+                if (Rdv.Appel_date == "00:00")
+                {
+                    Rdv.TypeRdv = Resources.SfResources.At;
+                    DateRdv = DateTime.Now;
+                    InitializeRdv();
+                }
+                else
+                {
+                    DateRdv = DateTime.Parse(DateTime.Now.ToString("yyyy") + "-" + Rdv.Appel_date.Split(" ")[0]);
+                    rdvD = DateTime.Parse("00:00");
+                    Rdv.TypeRdv = Resources.SfResources.At;//20221006 -PB-
+                }
+                //DateRdv = DateTime.Parse(DateTime.Now.ToString("yyyy") + "-" + Rdv.Appel_date.Split(" ")[0]);
+                //rdvD = DateTime.Parse("00:00");
+            }
+            else
+            {
+                Rdv.TypeRdv = Resources.SfResources.At;
+                DateRdv = DateTime.Now;
+                InitializeRdv();
+            }
+        }
+        private async void ShowrechercheAppel() // ADM 2021-04-21
+        {
+            monitoring.SetButton("Afficher dialogue Recherche Appel"); // JSR 2021-11-18
+            monitoring.AddMonitoring();// JSR 2021-11-18
+            if (!Afficher_Dialog_rech) // ADM 2021-10-13
+            {
+                Afficher_Dialog_rech = true;
+                await renderComporent();
+            }
+            DialogRechercheAppel.show();
+        }
+        private async void ShowPopUpAppel(Appels appel)
+        {
+            try
+            {
+                monitoring.SetBtnDialogueVoyage(); // JSR 2021-11-18
+                monitoring.AddMonitoring();// JSR 2021-11-18
+                string id_mnu = MAINClass.aff_rs(Tex, "oper_menu_id", "aff", "oper", default_oper, "menu", MAINClass.aff_rs(Tex, "oper_mnu", "id", "nom", "Popup Voyage", "nom_menu", "Web"));
+                //20210317 ADM PopUP Voyage
+                if (id_mnu == "True" || oper_super)
+                {
+                    bool modif = false;
+                    if (!Afficher_Dialog_voy) // ADM 2021-10-13
+                    {
+                        Afficher_Dialog_voy = true;
+                        await renderComporent();
+                    }
+                    await DialogVoyage.afficher_popup_voyages(appel.appel.Trim(), Tex); //20200929 ADM Popup Components
+
+                }
+                else
+                {
+                    MessagesToast.show_message("WARNING", "Vous n'avez pas les droits");
+                }
+
+            }
+            catch (Exception xx)
+            {
+                MessagesToast.ErrorToast(xx.ToString());
+            }
+        }
+        private async void Choix_Empl(Appel appelLiv)
+        {
+            monitoring.SetButton("Afficher dialogue choix Emplacement"); // JSR 2021-11-18
+            monitoring.AddMonitoring();// JSR 2021-11-18
+            ListAdresseDispatch = null;//JSR 2021-06-10
+            BlockBindValue = false; // JSR 2021-09-29
+            currentLiv = appelLiv;
+            if (emplacements.Find(x => x.Emplacements_no == currentLiv.clad) != null)
+            {
+                EmplClad = currentLiv.clad;
+            }
+            adrAvancer = "";
+            AvancerClad = new Clad();
+
+            await Task.Delay(200);
+            await JSRuntime.InvokeAsync<string>("initRechercheAdress", "ComponentRDV");//20230320 ("initRechercheAdress", "Adr4");
+            await DialogChoixAppelEmpl.ShowAsync();
+            CurrentChoixModif = "Annuaire"; await ChangeChoix(CurrentChoixModif);//JSR 2021-06-10
+            StateHasChanged();
+
+
+        }
+        private async void Choix_Adresse(Appel appel)
+        {
+            monitoring.SetButton("Afficher dialogue Choix Adresse"); // JSR 2021-11-18
+            monitoring.AddMonitoring();// JSR 2021-11-18
+            await DialogChoixAdresse.ShowAsync();//20211105 -PB-
+            BlockBindValue = true; // JSR 2021-09-29
+            currentApp = appel;
+            CurrentChoixDispatch = "Annuaire"; await ChangeChoix(CurrentChoixDispatch);//JSR 2021-06-10
+            ListAdresseDispatch = null; //JSR 2021-06-10
+            //currentCLad = new Clad();
+            AvancerClad = new Clad();//JSR 2021-06-10
+            AvancerClad = await LoadFromClad(currentApp.clad); //JSR 2021-09-27    
+
+
+            ChoixAdresse = null;//JSr 2021-05-04
+            StateHasChanged();
+
+        }
+        private async Task ChangeChoix(string choix)
+        {
+            if (choix == "Google")
+            {
+                displayGoogleDispatch = "";
+            }
+            else
+            {
+                displayGoogleDispatch = "none";
+            }
+            StateHasChanged();
+
+        }
+
+        private async Task donner_permission(bool oper_super)//20200720 public async void donner_permission(bool oper_super) //20200703 private async void donner_permission() 
+        {
+            try
+            {
+                initiliser_permission(oper_super);
+                SqlConnection conn = new SqlConnection(Tex);
+                conn.Open();
+                string Txt_Sql = "select * from oper_menu_id_objets(nolock) where oper=" + default_oper + " and supp=0 and id_no in (select id from oper_mnu(NOLOCK) where nom_menu='Module' and nom= 'Répartition') order by ordre";
+                SqlCommand command = new SqlCommand(Txt_Sql, conn);
+                SqlDataReader Reader = command.ExecuteReader();
+                while (Reader.Read())
+                {
+                    if (oper_super == false)//20200703
+                    {
+                        switch (Reader["nom_objet"].ToString())
+                        {
+
+                            case "DataGridRDV":
+                                if ((bool)Reader["aff"])
+                                    DataGridRDV_aff = true;
+                                break;
+                            case "DataGridRDV.Appel":
+                                if ((bool)Reader["aff"])
+                                    DataGridRDV_Appel_aff = true;
+                                break;
+                            case "DataGridRDV.Conn":
+                                if ((bool)Reader["aff"])
+                                    DataGridRDV_Conn_aff = true;
+                                break;
+                            case "DataGridRDV.Remorque":
+                                if ((bool)Reader["aff"])
+                                    DataGridRDV_Remorque_aff = true;
+                                break;
+                            case "DataGridRDV.Sout":
+                                if ((bool)Reader["aff"])
+                                    DataGridRDV_Sout_aff = true;
+                                break;
+                            case "DataGridRDV.RDV":
+                                if ((bool)Reader["aff"])
+                                    DataGridRDV_RDV_aff = true;
+                                break;
+                            case "DataGridRDV.Ville":
+                                if ((bool)Reader["aff"])
+                                    DataGridRDV_Ville_aff = true;
+                                break;
+                            case "DataGridRDV.Commentaire":
+                                if ((bool)Reader["aff"])
+                                    DataGridRDV_Comm_aff = true;
+                                break;
+                            case "DataGridRDV.Client":
+                                if ((bool)Reader["aff"])
+                                    DataGridRDV_Client_aff = true;
+                                break;
+                        }
+                    }
+                }
+                Reader.Close(); Reader.DisposeAsync();//ADM Optimisation IIS 20201104
+                conn.Close(); conn.Dispose(); conn = null;//ADM Optimisation IIS 20201104
+            }
+            catch (Exception xx)
+            {
+                MessagesToast.ErrorToast(xx.ToString());
+            }
+        }
+        private void initiliser_permission(bool val)
+        {
+            DataGridRDV_aff = val;
+            DataGridRDV_Appel_aff = val;
+            DataGridRDV_Conn_aff = val;
+            DataGridRDV_Remorque_aff = val;
+            DataGridRDV_Sout_aff = val;
+            DataGridRDV_RDV_aff = val;
+            DataGridRDV_Ville_aff = val;
+            DataGridRDV_Comm_aff = val;
+            DataGridRDV_Client_aff = val;
+
+        }
+        private void load_Chauffeur()
+        {
+            try//20210329
+            {
+                statuts_CUE.Add(new id_val() { ident = "0", texte = Resources.SfResources.New });
+                statuts_LIV.Add(new id_val() { ident = "0", texte = Resources.SfResources.New });
+                statuts_CUE.Add(new id_val() { ident = "1", texte = Resources.SfResources.PreAss_CUE });
+                statuts_CUE.Add(new id_val() { ident = "2", texte = Resources.SfResources.Assigned });
+                statuts_LIV.Add(new id_val() { ident = "2", texte = Resources.SfResources.Assigned });
+                statuts_CUE.Add(new id_val() { ident = "3", texte = Resources.SfResources.Start_CUE });
+                statuts_CUE.Add(new id_val() { ident = "4", texte = Resources.SfResources.End_CUE });
+                statuts_LIV.Add(new id_val() { ident = "5", texte = Resources.SfResources.PreAss_LIV });
+                statuts_LIV.Add(new id_val() { ident = "6", texte = Resources.SfResources.Start_LIV });
+                statuts_LIV.Add(new id_val() { ident = "7", texte = Resources.SfResources.End_LIV });
+                statuts_CUE.Add(new id_val() { ident = "8", texte = Resources.SfResources.Closed });
+                statuts_LIV.Add(new id_val() { ident = "8", texte = Resources.SfResources.Closed });
+
+                SqlConnection conn = new SqlConnection(Tex);
+                try
+                {
+                    //20210427 ListChauffeurs.Add(new Chauffeur() { sout_nom = @Resources.SfResources.None, sout_id = "0" });
+                    string sql = "select sout_prenom,sout_nom,sout_no,Sout_travail from sout(nolock) where sout_del=0 and sout_actif=1 AND Sout_travail not in ('Bureau','Cariste') order by sout_prenom,sout_nom;";
+                    conn.Open();
+                    SqlCommand command = new SqlCommand(sql, conn);
+                    SqlDataReader reader = command.ExecuteReader();
+                    ListChauffeurs = new();
+                    ListChauffeursString = new();
+                    while (reader.Read())
+                    {
+                        ListChauffeursString.Add(reader["sout_no"].ToString().Trim() + " " + reader["sout_prenom"].ToString().Trim() + " " + reader["sout_nom"].ToString().Trim());
+                        ListChauffeurs.Add(new Chauffeur() { sout_nom = reader["sout_no"].ToString().Trim() + " " + reader["sout_prenom"].ToString().Trim() + " " + reader["sout_nom"].ToString().Trim(), sout_id = reader["sout_no"].ToString().Trim() });
+                    }
+                    reader.Close(); reader.DisposeAsync();//ADM Optimisation IIS 20201104
+                    //sql = "select Veh_no from Veh(nolock) WHERE veh_supp=0 and veh_actif=1 and Veh_entrep=0 and Veh_genre=1 order by Veh_no;";
+                    //JSR 2021-09-17
+                    sql = "select  isnull((select top 1 Cast(repar.id as nvarchar(9))+';'+type+';'+isnull((SELECT TOP 1 cast(dt_debut AS CHAR(20)) from repar_disp_veh(nolock) where repar.id = repar_disp_veh.repar and repar_disp_veh.supp=0 and repar_disp_veh.veh_no=veh.veh_no),'0') from repar(nolock) where (immobiliser = 1 or repar.id in (select repar_disp_veh.repar from repar_disp_veh(nolock) where repar_disp_veh.supp=0 and repar_disp_veh.veh_no=veh.veh_no and GETDATE() between repar_disp_veh.dt_debut and repar_disp_veh.dt_fin )) and veh = veh.veh_no and repar.supp=0 and repar.fait=0 ),'0') as immobiliser" +
+                        ",Veh_no from Veh(nolock) WHERE veh_supp = 0 and veh_actif = 1 and Veh_entrep = 0 and Veh_genre = 1 order by Veh_no; ";
+                    command = new SqlCommand(sql, conn);
+                    reader = command.ExecuteReader();
+                    ListRemorque = new List<string>();
+                    Remorques = new List<veh>(); // JSR 2021-09-17
+                    //20210427 ListRemorque.Add(@Resources.SfResources.None);
+                    while (reader.Read())
+                    {
+                        //ListRemorque.Add(reader["Veh_no"].ToString()); JSR 2022-03-03
+                        Tuple<string, string> immobilisation = GetCssClass(reader["immobiliser"].ToString(), "Background-color");//JSR 2021-09-17
+                        if (!string.IsNullOrWhiteSpace(immobilisation.Item2)) // ADM 2022-03-17 espace vide a la fin lorsque aucun Item
+                        {
+                            Remorques.Add(new veh() { veh_no = reader["Veh_no"].ToString().Trim(), veh_nom = reader["Veh_no"].ToString().Trim() + " " + immobilisation.Item2.Trim(), ImmobiliserCssClass = immobilisation.Item1 });//JSR 2021-09-17
+                        }
+                        else
+                        {
+                            Remorques.Add(new veh() { veh_no = reader["Veh_no"].ToString().Trim(), veh_nom = reader["Veh_no"].ToString().Trim(), ImmobiliserCssClass = immobilisation.Item1 });//JSR 2021-09-17
+
+                        }
+                    }
+                    reader.Close(); reader.DisposeAsync();//ADM Optimisation IIS 20201104
+
+                    emplacements = new List<Emplacements>();
+                    sql = "  select * from emplacements_clad(nolock) where supp=0 order by nom asc;";
+                    command = new SqlCommand(sql, conn);
+                    reader = command.ExecuteReader();
+                    while (reader.Read())
+                    {
+                        emplacements.Add(new Emplacements() { Nom = reader["nom"].ToString(), Emplacements_no = reader["clad"].ToString() });
+                    }
+                    reader.Close(); reader.DisposeAsync();
+                    conn.Close(); conn.Dispose(); conn = null;//ADM Optimisation IIS 20201104
+                }
+                catch (Exception ex)
+                {
+                    MessagesToast.ErrorToast("Dispatch.load_chauffeurs ex: " + ex.ToString());//20210329 MessagesToast.ErrorToast(ex.ToString());
+                    try { conn.Close(); } catch { }
+                    conn.Dispose(); conn = null;//20210329 conn.Close(); conn.Dispose(); conn = null;//ADM Optimisation IIS 20201104
+                }
+            }
+            catch (Exception xx)//20210329
+            {
+                MessagesToast.ErrorToast("Dispatch.load_chauffeurs xx: " + xx.ToString());//20210329
+            }
+        }
+        public async Task<Clad> LoadFromClad(string clad) //JSR 2021-09-27
+        {
+            Clad c = new Clad();
+            try
+            {
+                string sql = " select * from clads(nolock) where id=@id";
+                SqlConnection conn = new SqlConnection(Tex);
+                conn.Open();
+                SqlCommand command = new SqlCommand(sql, conn);
+                command.Parameters.AddWithValue("id", clad);
+                SqlDataReader reader = command.ExecuteReader();
+                if (reader.Read())
+                {
+                    c.clad = clad;
+                    c.nom = reader["nom"].ToString();
+                    c.SuggestedName.Add(new Clad() { clad = clad, nom = c.nom, ville = reader["ville"].ToString() });
+                    c.VillesAndSousVilles = new List<string>() { reader["ville"].ToString() };//c.VillesAndSousVilles.Add(reader["ville"].ToString());
+                    c.ville = reader["ville"].ToString();
+                    c.rue = reader["rue"].ToString();
+                    c.prov = reader["prov"].ToString();
+                    c.porte = reader["porte"].ToString();
+                    c.formatted_address = reader["nom"].ToString() + " " + reader["porte"].ToString() + " " + reader["rue"].ToString() + " " + reader["ville"].ToString() + " " + reader["prov"].ToString();
+
+                }
+                reader.Close();
+                conn.Close();
+            }
+            catch (Exception xx)
+            {
+                MessagesToast.ErrorToast("ComponentPriseAppel.LoadFromClad xx: " + xx.ToString());
+            }
+            return c;
+
+        }
+        private void load_Fournisseur()
+        {
+            try
+            {
+                ListFournisseur = new List<Chauffeur>();
+                SqlConnection conn = new SqlConnection(Tex);
+                string sql = "select * from fournisseurs(nolock) where four_supp=0 and four_actif=1 and four_no in (select four_restreint.four from four_restreint(nolock) where oper='" + default_oper + "')";
+                if (oper_super)
+                {
+                    sql = "select * from fournisseurs(nolock) where four_supp=0 and four_actif=1";
+                }
+                conn.Open();
+                SqlCommand command = new SqlCommand(sql, conn);
+                SqlDataReader reader = command.ExecuteReader();
+                while (reader.Read())
+                {
+                    ListFournisseur.Add(new Chauffeur() { sout_nom = reader["four_nom"].ToString(), sout_id = reader["four_no"].ToString() });
+                }
+                reader.Close();
+                if (ListFournisseur.Count == 0)
+                {
+                    sql = "select * from fournisseurs(nolock) where four_supp=0 and four_actif=1";
+                    command = new SqlCommand(sql, conn);
+                    reader = command.ExecuteReader();//20240207
+                    while (reader.Read())
+                    {
+                        ListFournisseur.Add(new Chauffeur() { sout_nom = reader["four_nom"].ToString(), sout_id = reader["four_no"].ToString() });
+                    }
+                    reader.Close();
+                }
+                conn.Close();
+            }
+            catch (Exception ex)
+            {
+                MessagesToast.ErrorToast("Dispatch.load_Fournisseur ex: " + ex.ToString());
+            }
+        }
+        private void load_choixAppel()
+        {
+            try//20210329
+            {
+                SqlConnection conn = new SqlConnection(Tex);
+                string sql;
+                SqlCommand command;
+                SqlDataReader reader;
+                try
+                {
+                    conn.Open();
+                    sql = "select nom from table_repart(nolock) where supp=0 order by ordre;";
+                    command = new SqlCommand(sql, conn);
+                    reader = command.ExecuteReader();
+                    //20210427 table_repart.Add(@Resources.SfResources.None);
+                    while (reader.Read())
+                    {
+                        table_repart.Add(reader["nom"].ToString());
+                    }
+                    conn.Close(); conn.Dispose(); conn = null;//ADM Optimisation IIS 20201104
+                }
+                catch (Exception xx)
+                {
+                    MessagesToast.ErrorToast("Dispatch.load_choixAppel xx: " + xx.ToString());//20210329 MessagesToast.ErrorToast(xx.ToString());
+                    try { conn.Close(); } catch { }
+                    conn.Dispose(); conn = null;//20210329 conn.Close(); conn.Dispose(); conn = null;//ADM Optimisation IIS 20201104
+                }
+            }
+            catch (Exception ex)//20210329
+            {
+                MessagesToast.ErrorToast("Dispatch.load_choixAppel ex: " + ex.ToString());//20210329
+            }
+        }
+        private async void load_Liste_client()
+        {
+            try
+            {
+                //DataGridClients.Clear();
+                //GridClients.Clear();
+                GridClients = new List<List_Clients>(); // ADM Update MultiBox
+                SqlConnection conn = new SqlConnection(Tex);
+                conn.Open();
+                string sql = "";
+                if (oper_super)//20210119 -PB-
+                {
+                    sql = "select cli_no,cli_nom from client(nolock) where cli_supp=0 and cli_actif=1 and cli_nom <>'0' order by cli_no"; // 20210506 -PB-
+                }
+                else
+                {
+                    sql = "select cli_no,cli_nom from client(nolock) where cli_supp=0 and cli_actif=1 and cli_nom <>'0' and cli_no in (select cli from client_restreint(nolock) where oper=" + default_oper + ") order by cli_no";
+                }
+
+                SqlCommand command3 = new SqlCommand(sql, conn);
+                SqlDataReader Reader = command3.ExecuteReader();
+                while (Reader.Read())
+                {
+                    GridClients.Add(new List_Clients
+                    {
+                        cli_no = Reader["cli_no"].ToString(),
+                        cli_no_nom = Reader["cli_no"].ToString() + " " + Reader["cli_nom"].ToString()
+                    });
+                }
+                Reader.Close(); await Reader.DisposeAsync();
+                if (GridClients.Count == 0) // 20210712 ADM
+                {
+                    sql = "select cli_no,cli_nom from client(nolock) where cli_supp=0 and cli_actif=1 and cli_nom <>'0' order by cli_no";
+                    command3 = new SqlCommand(sql, conn);
+                    Reader = command3.ExecuteReader();
+                    while (Reader.Read())
+                    {
+                        List_Clients client = new List_Clients();
+                        client.cli_no = Reader["cli_no"].ToString();
+                        client.cli_no_nom = Reader["cli_no"].ToString() + " " + Reader["cli_nom"].ToString();
+                        GridClients.Add(client);
+                    }
+                    Reader.Close();
+                }
+                conn.Close(); conn.CloseAsync(); conn = null; // ADM Close 20201207
+                //20200917 ADM Update  DataGridClients.Refresh();
+            }
+            catch (Exception xx)
+            {
+                MessagesToast.ErrorToast(xx.ToString());
+            }
+
+        }
+        private void load_appels()
+        {
+            try//20210329
+            {
+                MAINClass.write_log("Dispatch.load_appels debut");//20201028
+                SqlConnection conn = new SqlConnection(Tex);
+                string sql;
+                SqlCommand command;
+                SqlDataReader reader;
+                VoyageAppels = new List<Appel>();
+                try
+                {
+                    conn.Open();
+                    sql = "select *,(select notes from clads(nolock) where id=Appel_clad and supp=0) as note,(select top 1 cast(Appel_con as char(10)) from appel_voy(nolock) where appel_voy.Appel_no =voyages.Appel_no ) as Appel_con,(select top 1 Appel_id from appel_voy(nolock) where appel_voy.Appel_no =voyages.Appel_no ) as conn_id,(select cast(sout_no as char(10))+'|'+Sout_nom+'|'+Sout_prenom+';' from sout(nolock) where sout_no = Appel_sout and sout_del =0) as sout from voyages(NOLOCK) where voyages.Appel_no=@no and Appel_supp=0 order by voyages.Appel_seq asc;";
+                    command = new SqlCommand(sql, conn);
+                    MAINClass.write_log("Dispatch.load_appels clads sql: " + sql);//20201028
+                    command.Parameters.AddWithValue("@no", currentAppel.appel);
+                    reader = command.ExecuteReader();
+                    string att = "";
+                    int nb_att = 0;
+                    string att_item = "";
+                    string[] strAtt;
+                    string[] appel;
+                    string sout_no = "0";
+                    string sout_nom = "";
+                    string sout_prenom = "";
+                    while (reader.Read())
+                    {
+                        if (!(reader["sout"] is DBNull))
+                        {
+                            att = reader["sout"].ToString();
+                            strAtt = att.Split(";");
+                            strAtt = strAtt[0].Split("|");
+                            sout_no = strAtt[0].Trim();
+                            sout_nom = strAtt[1].Trim();
+                            sout_prenom = strAtt[2].Trim();
+                        }
+                        else
+                        {
+                            sout_no = "0";
+                            sout_nom = "";
+                            sout_prenom = "";
+                        }
+                        //20201009
+                        //Appel app = new Appel() { id = reader["Appel_id"].ToString(), no = reader["Appel_no"].ToString(), seq = reader["Appel_seq_sout"].ToString(), type = reader["Appel_type"].ToString(), clad = reader["Appel_clad"].ToString(), km = reader["Appel_km_deb"].ToString() };
+                        Appel app = new Appel() { id = reader["Appel_id"].ToString(), no = reader["Appel_no"].ToString(), seq = reader["Appel_seq"].ToString(), type = reader["Appel_type"].ToString(), clad = reader["Appel_clad"].ToString(), km = reader["Appel_km_deb"].ToString() };
+                        string dt = (reader["Appel_dt_deb"].ToString().Trim() + " " + MAINClass.heure(reader["Appel_hr_deb"].ToString()));
+                        currentDate = null;
+                        app.dt_hr_deb = DateTime.ParseExact(dt, "yyyyMMdd HH:mm", null);
+                        if (reader["Appel_dt_fin"].ToString().Trim() != "0")
+                        {
+                            app.dt_hr_fin = DateTime.ParseExact((reader["Appel_dt_fin"].ToString().Trim() + " " + MAINClass.heure(reader["Appel_hr_fin"].ToString())), "yyyyMMdd HH:mm", null);
+                        }
+                        app.appel_date = DateTime.ParseExact(reader["Appel_date"].ToString().Trim(), "yyyyMMdd", null); ;
+                        app.adr = reader["Appel_porte"].ToString() + " " + reader["Appel_rue"].ToString() + ", " + reader["Appel_ville"].ToString() + " " + reader["Appel_prov"].ToString();
+                        app.bon = reader["Appel_bon"].ToString();
+                        app.reference = reader["Appel_ref"].ToString();
+                        app.pal = reader["Appel_pal"].ToString();
+                        app.secteur = reader["appel_Secteur"].ToString();
+                        app.poids = reader["Appel_poids"].ToString();
+                        app.litres = Convert.ToDouble(reader["Appel_litres"]);
+                        app.kg = MathCalcul.Arrondi((Convert.ToDouble(app.poids) / 2.205), 2).ToString(); //PN 2021-01-19
+                        //à revoir
+                        //if (app.litres == 0)
+                        //{
+                        //    string conversion = new MainClass().aff_rs(Tex, "client", "ratio_densite", "cli_no", currentAppel.cli, "cli_supp", "0");
+                        //    if (!String.IsNullOrEmpty(conversion) && Convert.ToDouble(conversion) != 0)
+                        //    {
+                        //        app.litres = MathCalcul.Arrondi(Convert.ToDouble(app.kg) / Convert.ToDouble(conversion), 2);
+                        //    }
+                        //}
+                        app.remorque = reader["Appel_remorque"].ToString();
+                        if (app.remorque.Trim() == "0") { app.remorque = ""; }//20210427
+                        app.sout_no = sout_no;
+                        app.sout_seq = reader["appel_seq_sout"].ToString();//JSR 2021-06-29
+                        if (app.sout_no.Trim() == "0") { app.sout_no = ""; }//20210427
+                        //20210423 -PB-
+                        app.chauf_four = Resources.SfResources.Driver;
+                        app.select = true;
+                        if (reader["Appel_four"].ToString() != "0")
+                        {
+                            app.chauf_four = Resources.SfResources.Providers;
+                            app.select = false;
+                        }
+                        app.sout_nom = sout_prenom + " " + sout_nom;
+                        app.porte = reader["Appel_porte"].ToString();
+                        app.rue = reader["Appel_rue"].ToString();
+                        app.statut_remorque = reader["appel_statut_remorque"].ToString();
+                        app.nom = reader["Appel_nom"].ToString();
+                        app.ville = reader["Appel_ville"].ToString();
+                        app.pays = reader["Appel_pays"].ToString();
+                        app.prov = reader["Appel_prov"].ToString();
+                        app.conn_id = reader["conn_id"].ToString();
+                        app.veh_no = reader["Appel_veh"].ToString();
+                        app.remarque = reader["Appel_remarque"].ToString();
+                        app.remarque_inst = reader["Appel_inst"].ToString();
+                        app.toolTip = reader["note"].ToString();
+                        app.annexe = reader["Appel_annexe"].ToString();
+                        app.compte = reader["Appel_cli"].ToString();
+                        app.edi = reader["edi_shipment_identification_number"].ToString();
+                        if (app.dt_hr_fin > app.dt_hr_deb)
+                        {
+                            app.temps_diff = DateTime.MinValue + (app.dt_hr_fin - app.dt_hr_deb);
+                            //app.temps_diff = Convert.ToDateTime((app.dt_hr_fin - app.dt_hr_deb).ToString()); 20210514 -PB-
+                        }
+
+                        app.verif = Convert.ToBoolean(reader["appel_ver_sout"]);
+                        app.conn = reader["Appel_con"].ToString();
+                        app.fournisseur = reader["appel_four"].ToString();
+                        if (app.fournisseur.Trim() == "0") { app.fournisseur = ""; }//20210427
+                        app.statut = MAINClass.statut(reader["Appel_statut"].ToString());
+                        app.statut_no = reader["Appel_statut"].ToString().Trim();
+                        app.type = reader["Appel_type"].ToString();
+                        if (Convert.ToBoolean(reader["appel_ck_switch_avancer"]))
+                        {
+                            if (reader["Appel_type"].ToString() == "CUE")
+                            {
+                                app.type = "Hook";
+                            }
+                            else
+                            {
+                                app.type = "Drop";
+                            }
+                        }
+                        else if (Convert.ToBoolean(reader["ck_switch"]))
+                        {
+                            if (reader["Appel_type"].ToString() == "LIV")
+                            {
+                                app.type = "Switch";
+                            }
+                        }
+                        string dt_pre = reader["appel_date"].ToString();
+                        string hr_pre = reader["appel_debut"].ToString();
+                        string rdv_a = reader["appel_hr_rdv_a"].ToString();
+                        string ck_a_partir_de = reader["ck_a_partir_de"].ToString();
+                        bool Appel_ck_rdv = Convert.ToBoolean(reader["Appel_ck_rdv"]);
+
+                        if (hr_pre.Trim() != "" && hr_pre.Trim() != "0")
+                        {
+                            if (rdv_a.Trim() != "" && rdv_a.Trim() != "0")
+                            {
+                                app.Rdv = new Rdv() { Date = MAINClass.todateMD(dt_pre) + " " + MAINClass.heure(hr_pre) + "-" + MAINClass.heure(rdv_a), id = app.id, TypeRdv = Resources.SfResources.Between, DateFin = rdv_a, heure = MAINClass.heure(hr_pre) + "-" + MAINClass.heure(rdv_a), Appel_ck_rdv = Appel_ck_rdv };
+                            }
+                            else
+                            {
+                                if (ck_a_partir_de == "1")
+                                {
+                                    app.Rdv = new Rdv() { Date = MAINClass.todateMD(dt_pre) + " " + MAINClass.heure(hr_pre) + "-24:00", id = app.id, TypeRdv = Resources.SfResources.From_Time, heure = MAINClass.heure(hr_pre) + "-24:00", Appel_ck_rdv = Appel_ck_rdv };
+                                }
+                                else
+                                {
+                                    app.Rdv = new Rdv() { Date = MAINClass.todateMD(dt_pre) + " " + MAINClass.heure(hr_pre), id = app.id, TypeRdv = Resources.SfResources.At, heure = MAINClass.heure(hr_pre), Appel_ck_rdv = Appel_ck_rdv };
+                                }
+                            }
+                        }
+                        else
+                        {
+                            if (rdv_a.Trim() != "" && rdv_a.Trim() != "0")
+                            {
+                                app.Rdv = new Rdv() { Date = MAINClass.todateMD(dt_pre) + " 0-" + MAINClass.heure(rdv_a), id = app.id, TypeRdv = Resources.SfResources.Up_To, heure = "0-" + MAINClass.heure(hr_pre), Appel_ck_rdv = Appel_ck_rdv };
+                            }
+                            else
+                            {
+                                //app.Rdv = new Rdv() { id = app.id };
+                                app.Rdv = new Rdv() { id = app.id, Appel_date = MAINClass.todateMD(dt_pre), Appel_ck_rdv = Appel_ck_rdv };//JSR 2021-08-03
+                            }
+                        }
+                        VoyageAppels.Add(app);
+                    }
+                    conn.Close(); conn.Dispose(); conn = null;//ADM Optimisation IIS 20201104
+                    reader.Close(); reader.Dispose(); reader = null; //PN 2021/04/02
+                    GridVoyage.ClearSelectionAsync();
+                    GridVoyage.Refresh();
+                    //GridVoyage.AutoFitColumns();
+                }
+                catch (Exception xx)
+                {
+                    //20201028
+                    //20210329 MAINClass.write_log("Dispatch.load_appels xx: " + xx.ToString());
+                    MessagesToast.ErrorToast("Dispatch.load_appels xx: " + xx.ToString());//20210329 MessagesToast.ErrorToast(xx.ToString());
+                    try { conn.Close(); } catch { }
+                    conn.Dispose(); conn = null;//20210329 conn.Close(); conn.Dispose(); conn = null;//ADM Optimisation IIS 20201104
+                    //conn.Close();conn.Dispose();conn=null;//ADM Optimisation IIS 20201104
+                    //MessagesToast.ErrorToast(xx.ToString());
+                }
+            }
+            catch (Exception ex)//20210329
+            {
+                MessagesToast.ErrorToast("Dispatch.load_appels ex: " + ex.ToString());//20210329
+            }
+        }
+        private async void loadRDV()
+        {
+            try
+            {
+                GridData_Rdv = new();
+                List<Appels> list_sans_rdv = new();
+                using (SqlConnection cnx = new(Tex))
+                {
+                    cnx.Open();
+                    string fini = " and voyages.appel_statut NOT IN ( 4, 7, 8 )";
+                    string filtre_rdv = "((Appel_debut != 0 and appel_hr_rdv_a != 0) or (Appel_debut != 0 and appel_hr_rdv_de != 0) or (Appel_debut != 0)  or (Appel_debut = 0))";
+                    if (Fini)
+                    {
+                        fini = " and voyages.appel_statut IN ( 4, 7, 8 )";
+                        filtre_rdv = "((Appel_debut != 0 and appel_hr_rdv_a != 0) or (Appel_debut != 0 and appel_hr_rdv_de != 0) or (Appel_debut != 0))";
+                    }
+                    string sql = "select appel_voy.appel_no,voyage.appel_date,voyage.appel_debut from appel_voy(nolock) " +
+                                " cross apply(select top 1 Appel_sout,Appel_remarque,Appel_veh,Appel_dt_deb,Appel_date,Appel_debut,appel_statut from voyages(nolock) where  voyages.Appel_dt_deb = '" + dt_fin_rech.Value.ToString("yyyyMMdd") + "' and appel_voy.appel_no = voyages.appel_no and voyages.appel_supp = 0 " + liste_TableRepart + liste_client + " and " + filtre_rdv + fini + " order by Appel_date*1, Appel_debut*1) voyage" +
+                                " where appel_voy.Appel_statut < 8 and appel_voy.appel_aff_cedule = 0 order by voyage.Appel_date*1, voyage.Appel_debut*1";
+                    SqlCommand command = new(sql, cnx);
+                    SqlDataReader reader = command.ExecuteReader();
+                    while (reader.Read())
+                    {
+                        Appels appel = new AppelsDao(Tex).GetRDVByAppelNo(reader["appel_no"].ToString(), " and appel_supp = 0" + fini);
+                        bool valid = false;
+                        DateTime? dt = null;
+                        //20221007 -PB-
+                        //foreach (Rdv rdv in appel.liste_ori_rdv)
+                        //{
+                        //    if (!String.IsNullOrEmpty(rdv.TypeRdv))
+                        //    {
+                        //        valid = true;
+                        //    }
+                        //    if (dt == null && rdv.Appel_date != "00:00")
+                        //    {
+                        //        dt = DateTime.ParseExact(rdv.Date, "MM-dd HH:mm", null);
+                        //    }
+                        //}
+                        for (int i = 0; i < appel.liste_ori_statut.Count; i++)
+                        {
+
+                            if (MAINClass.from_statut(appel.liste_ori_statut[i]) != "8" && MAINClass.from_statut(appel.liste_ori_statut[i]) != "7" && MAINClass.from_statut(appel.liste_ori_statut[i]) != "4")
+                            {
+                                if (!String.IsNullOrEmpty(appel.liste_ori_rdv[i].TypeRdv))
+                                {
+                                    valid = true;
+                                }
+                                if (dt == null && appel.liste_ori_rdv[i].Appel_date != "00:00")
+                                {
+                                    if (appel.liste_ori_rdv[i].TypeRdv == Resources.SfResources.Up_To)//20221213 -PB-
+                                    {
+                                        DateTime dateParse = new();
+                                        try//20241001 erreurs String '101 12:00' was not recognized as a valid DateTime
+                                        {
+                                            dateParse = DateTime.ParseExact(appel.liste_ori_rdv[i].Date.Replace("0-", ""), "MM-dd HH:mm", null);
+                                        }
+                                        catch (Exception ee)
+                                        {
+                                        }
+                                        //dateParse = DateTime.ParseExact(appel.liste_ori_rdv[i].Date.Replace("0-", ""), "MM-dd HH:mm", null);
+                                        dt = dateParse;
+                                    }
+                                    else
+                                    {
+                                        //dt = DateTime.ParseExact(appel.liste_ori_rdv[i].Date, "MM-dd HH:mm", null);//20221125 -PB-
+                                        DateTime dateParse = new();
+                                        if (!DateTime.TryParseExact(appel.liste_ori_rdv[i].Date, "MM-dd HH:mm", null, System.Globalization.DateTimeStyles.None, out dateParse))
+                                        {
+                                            dateParse = DateTime.ParseExact(appel.liste_ori_rdv[i].Date.Remove(11), "MM-dd HH:mm", null);
+                                        }
+                                        dt = dateParse;
+                                    }
+
+                                }
+                            }
+
+                        }
+                        if (dt == null)
+                        {
+                            dt = new();
+                        }
+                        if (valid)
+                        {
+                            GridData_Rdv.Add(new()
+                            {
+                                appel = reader["appel_no"].ToString(),
+                                no_conn = appel.no_conn,
+                                dt = dt.Value,
+                                remorque = appel.remorque,
+                                Rush = appel.Rush,
+                                liste_ori_cancel = appel.liste_ori_cancel,
+                                liste_ori_sout = appel.liste_ori_sout,
+                                value_ori_sout = appel.value_ori_sout,
+                                value_ori_comm = appel.value_ori_comm,
+                                liste_appel_id_cue = appel.liste_appel_id_cue,
+                                value_ori_ville = appel.value_ori_ville,
+                                liste_ori_ville = appel.liste_ori_ville,
+                                liste_ori = appel.liste_ori,//20220901
+                                value_ori_statut = appel.value_ori_statut,
+                                liste_ori_statut = appel.liste_ori_statut,
+                                liste_ori_rdv = appel.liste_ori_rdv,
+                                value_ori_rdv = appel.value_ori_rdv,
+                                Remarque = appel.Remarque,
+                                Remarque_inst = appel.Remarque_inst,
+                                cli = appel.cli,
+                            });
+                        }
+                        else
+                        {
+                            list_sans_rdv.Add(new()
+                            {
+                                appel = reader["appel_no"].ToString(),
+                                no_conn = appel.no_conn,
+                                dt = dt.Value,
+                                Rush = appel.Rush,
+                                remorque = appel.remorque,
+                                liste_ori_cancel = appel.liste_ori_cancel,
+                                liste_ori_sout = appel.liste_ori_sout,
+                                value_ori_sout = appel.value_ori_sout,
+                                value_ori_comm = appel.value_ori_comm,
+                                liste_appel_id_cue = appel.liste_appel_id_cue,
+                                value_ori_ville = appel.value_ori_ville,
+                                liste_ori_ville = appel.liste_ori_ville,
+                                liste_ori = appel.liste_ori,//20220901
+                                value_ori_statut = appel.value_ori_statut,
+                                liste_ori_statut = appel.liste_ori_statut,
+                                liste_ori_rdv = appel.liste_ori_rdv,
+                                value_ori_rdv = appel.value_ori_rdv,
+                                Remarque = appel.Remarque,
+                                Remarque_inst = appel.Remarque_inst,
+                                cli = appel.cli,
+                            });
+                        }
+                    }
+                    reader.Close();
+                    cnx.Close();
+                }
+                GridData_Rdv = GridData_Rdv.OrderBy(x => x.dt).ToList();
+                list_sans_rdv = list_sans_rdv.OrderBy(x => x.value_ori_ville).ToList();
+                GridData_Rdv.AddRange(list_sans_rdv);
+                DataGrid_Rdv.Refresh();
+                await DataGrid_Rdv.AutoFitColumnsAsync();
+                StateHasChanged();
+            }
+            catch (Exception xx)
+            {
+                MessagesToast.ErrorToast(xx.ToString());
+            }
+        }
+        private async void load_TableRepart()
+        {
+            try
+            {
+                // DataGridTableRepart.Clear();
+                //  GridTableRepart.Clear();
+                GridTableRepart = new List<List_Clients>(); // 20201009 ADM Bug MultiBox
+                SqlConnection conn = new SqlConnection(Tex);
+                conn.Open();
+                string sql = "select nom from table_repart(nolock) where ck_routes=0 and supp = 0 order by ordre";//20211215 -PB-
+                if ((!oper_super || (KeepOptionDispatch && !oper_super)) && MAINClass.aff_rs(Tex, "repartition_restreint", "id", "oper", default_oper) != "")
+                {
+                    sql = "select nom from table_repart(nolock) where ck_routes=0 and supp = 0 and nom in (select nom from repartition_restreint(NOLOCK) where oper=" + default_oper + ") order by ordre ";
+                }
+                SqlCommand command3 = new SqlCommand(sql, conn);
+                SqlDataReader Reader = command3.ExecuteReader();
+                while (Reader.Read())
+                {
+                    GridTableRepart.Add(new List_Clients
+                    {
+                        cli_no = Reader["nom"].ToString(),
+                        cli_no_nom = Reader["nom"].ToString()
+                    });
+                }
+                conn.Close(); conn.CloseAsync(); conn = null; // ADM Close 20201207
+                //20200917 ADM Update DataGridTableRepart.Refresh();
+            }
+            catch (Exception xx)
+            {
+                MessagesToast.ErrorToast(xx.ToString());
+            }
+        }
+        private async void btn_excel_rdv() //PN 2021/03/02
+        {
+            try
+            {
+                monitoring.SetBtnCloseDialog(); // JSR 2021-11-18
+                monitoring.AddMonitoring();// JSR 2021-11-18
+                Syncfusion.Blazor.Grids.ExcelExportProperties excelExportProperties = new Syncfusion.Blazor.Grids.ExcelExportProperties { FileName = "rdvDispatch.xlsx", IncludeTemplateColumn = true };
+                await this.DataGrid_Rdv.ExportToExcelAsync(excelExportProperties);
+            }
+            catch (Exception xx)
+            {
+                MessagesToast.ErrorToast(xx.ToString());
+            }
+
+        }
+
+        private void goUp()
+        {
+            monitoring.SetButton("Séquence Haut"); // JSR 2021-11-18
+            if (GridVoyage.SelectedRecords.Count == 1)
+            {
+                Appel current = GridVoyage.SelectedRecords[0];
+                monitoring.AddMonitoring("voyage", current.no);// JSR 2021-11-25
+                int sequence = VoyageAppels.FindIndex(x => x.id == current.id);
+                if (sequence > 0 && current.type == "LIV")
+                {
+                    Appel change = VoyageAppels[sequence - 1];
+                    if (change.type == "LIV")
+                    {
+                        // Echanger Sequence
+                        MAINClass.suivi_voyages(Tex, current.id, "Appel_seq", change.seq, current.seq, default_oper, current.no, current.seq);
+                        MAINClass.suivi_voyages(Tex, change.id, "Appel_seq", current.seq, change.seq, default_oper, change.no, change.seq);
+                        //20220613 -PB-
+                        List<ChargeVoyage> ChargeVoyages = new ChargeVoyageDao(Tex).GetAllChargeVoyByNo(current.no).ChargeVoyage;
+                        foreach (ChargeVoyage charge in ChargeVoyages)//20220613 -PB-
+                        {
+                            if (charge.ch_seq == current.seq)
+                            {
+
+                                MAINClass.suivi_charges_voyages(Tex, charge.ch_id.ToString(), "ch_seq", change.seq, charge.ch_seq, default_oper);
+
+                            }
+                            else if (charge.ch_seq == change.seq)
+                            {
+
+                                MAINClass.suivi_charges_voyages(Tex, charge.ch_id.ToString(), "ch_seq", current.seq, charge.ch_seq, default_oper);
+
+                            }
+                        }
+                        MessagesToast.show_message("MODIFICATION");
+                        load_appels();
+                    }
+                    else
+                    {
+                        MessagesToast.show_message("WARNING");
+                    }
+                }
+                else
+                {
+                    MessagesToast.show_message("WARNING");
+                }
+            }
+            else
+            {
+                monitoring.AddMonitoring();// JSR 2021-11-25
+                MessagesToast.show_message("WARNING", "Veuillez Selectionner une action");
+            }
+        }
+        private void goDown()
+        {
+            monitoring.SetButton("Séquence Bas"); // JSR 2021-11-18
+            if (GridVoyage.SelectedRecords.Count == 1)
+            {
+                Appel current = GridVoyage.SelectedRecords[0];
+                monitoring.AddMonitoring("voyage", current.no);// JSR 2021-11-18
+                int sequence = VoyageAppels.FindIndex(x => x.id == current.id);
+                if (sequence < (VoyageAppels.Count - 1) && current.type == "LIV")
+                {
+                    Appel change = VoyageAppels[sequence + 1];
+                    if (change.type == "LIV")
+                    {
+                        // Echanger Sequence
+                        MAINClass.suivi_voyages(Tex, current.id, "Appel_seq", change.seq, current.seq, default_oper, current.no, current.seq);
+                        MAINClass.suivi_voyages(Tex, change.id, "Appel_seq", current.seq, change.seq, default_oper, change.no, change.seq);
+                        //20220613 -PB-
+                        List<ChargeVoyage> ChargeVoyages = new ChargeVoyageDao(Tex).GetAllChargeVoyByNo(current.no).ChargeVoyage;
+                        foreach (ChargeVoyage charge in ChargeVoyages)//20220613 -PB-
+                        {
+                            if (charge.ch_seq == current.seq)
+                            {
+                                MAINClass.suivi_charges_voyages(Tex, charge.ch_id.ToString(), "ch_seq", change.seq, charge.ch_seq, default_oper);
+                            }
+                            else if (charge.ch_seq == change.seq)
+                            {
+                                MAINClass.suivi_charges_voyages(Tex, charge.ch_id.ToString(), "ch_seq", current.seq, charge.ch_seq, default_oper);
+                            }
+                        }
+                        MessagesToast.show_message("MODIFICATION");
+                        load_appels();
+                    }
+                    else
+                    {
+                        MessagesToast.show_message("WARNING");
+                    }
+                }
+                else
+                {
+                    MessagesToast.show_message("WARNING");
+                }
+            }
+            else
+            {
+                MessagesToast.show_message("WARNING", "Veuillez Selectionner une action");
+            }
+        }
+        private async Task AvancerCladAdr(Microsoft.AspNetCore.Components.ChangeEventArgs args, string id) // JSR 2021-05-04
+        {
+            string adresse = args.Value.ToString();
+            string result = await JSRuntime.InvokeAsync<string>("getGeoAdress", adresse, id);
+            AvancerClad = await Clad.ChangeClad(args.Value.ToString(), Tex, result);
+            StateHasChanged();
+        }
+        private void CloseChoixappel() //JSR 2021-05-04
+        {
+            adrAvancer = "";
+            adrAvancer = null;
+        }
+        private void CloseDialogChoixAdresse() //JSr 2021-05-04
+        {
+            ChoixAdresse = null;
+            ChoixAdresse = "";
+        }
+        private void Select_liste_client(Syncfusion.Blazor.DropDowns.MultiSelectChangeEventArgs<string[]> args)
+        {
+            string[] temp = args.Value as string[];
+            string liste_cli = "";
+            int j = 0;
+            liste_client = "";
+            if (temp != null)
+            {
+                for (j = 0; j < args.Value.Length; j++)
+                {
+                    liste_cli += temp[j] + ",";
+                }
+                if (liste_cli != "")
+                {
+                    liste_client = liste_cli.Substring(0, liste_cli.Length - 1);
+                    liste_client = " And (appel_cli in (" + liste_client + "))";
+                }
+            }
+        }
+        private void Select_liste_TableRepart(Syncfusion.Blazor.DropDowns.MultiSelectChangeEventArgs<string[]> args)
+        {
+            string[] temp = args.Value as string[];
+            string liste_cli = "";
+            int j = 0;
+            liste_TableRepart = "";
+            if (temp != null)
+            {
+                for (j = 0; j < args.Value.Length; j++)
+                {
+                    liste_cli += temp[j] + "','";//20200902 temp[j] + ",";
+                }
+                if (liste_cli != "")
+                {
+                    liste_TableRepart = liste_cli.Substring(0, liste_cli.Length - 3);//20200902 liste_cli.Substring(0, liste_cli.Length - 1);
+                    liste_TableRepart = " And appel_secteur in ('" + liste_TableRepart + "','0') ";//20200902 " And appel_secteur in (" + liste_TableRepart + ") ";
+
+                }
+            }
+        }
+        private async void onChangestatutChauffeur(Syncfusion.Blazor.DropDowns.ChangeEventArgs<string, string> args)
+        {
+            if (args.Value == Resources.SfResources.New)
+            {
+                currentChauffeur = "0";
+                modifChauffeur = false;
+            }
+            else
+            {
+                // currentChauffeur = null;
+                modifChauffeur = true;
+            }
+        }
+        private async void onChangestatutFournisseur(Syncfusion.Blazor.DropDowns.ChangeEventArgs<string, string> args)
+        {
+            if (args.Value == Resources.SfResources.New)
+            {
+                currentFournisseur = "0";
+                modifFournisseur = false;
+            }
+            else
+            {
+                // currentChauffeur = null;
+                modifFournisseur = true;
+            }
+        }
+        private async void onChangeChauffeur(Syncfusion.Blazor.DropDowns.ChangeEventArgs<string, string> args)
+        {
+            if (!string.IsNullOrEmpty(args.Value) && args.Value != "0") //JSR 2021-11-08
+            {
+                EmployeDaoImpl dao = new();
+                dao.Cnx_string = Tex;
+                List<string> message = dao.GetExpirationStatus(args.Value.Split(" ")[0]);
+                foreach (string m in message)
+                {
+                    MessagesToast.show_message("WARNING", m);
+                }
+            }
+
+        }
+        public async void onChangeFournisseur(Syncfusion.Blazor.DropDowns.ChangeEventArgs<string, string> args)
+        {
+            if (Toolbox_cb_chaufour == Resources.SfResources.Driver)
+            {
+                Toolbox_Fournisseur = false;
+                Toolbox_Chauffeur = true;
+                currentChauffeur = null;
+                choixChauffeur = "";
+            }
+            else
+            {
+                Toolbox_Fournisseur = true;
+                Toolbox_Chauffeur = false;
+                currentFournisseur = null;
+                choixFournisseur = "";
+            }
+
+        }
+        private async void onChangestatutTrailer(Syncfusion.Blazor.DropDowns.ChangeEventArgs<string, string> args)
+        {
+            if (args.Value == Resources.SfResources.New)
+            {
+                currentRemorque = "";//20210427 Resources.SfResources.None;
+                modiftrailer = false;
+            }
+            else
+            {
+                //  currentRemorque = null;
+                modiftrailer = true;
+            }
+        }
+        public async void onChangeFournisseurAction(Appel appel, Syncfusion.Blazor.DropDowns.ChangeEventArgs<string, string> args)
+        {
+            int seq = VoyageAppels.FindIndex(x => x.id == appel.id);
+            if (seq >= 0)
+            {
+                if (args.Value == Resources.SfResources.Driver)
+                {
+                    VoyageAppels[seq].fournisseur = "0";
+                    VoyageAppels[seq].select = true;
+                }
+                else
+                {
+                    VoyageAppels[seq].sout_no = "0";
+                    VoyageAppels[seq].select = false;
+                }
+            }
+            StateHasChanged();
+        }
+        private async void onChangeChauffeurGrid(Syncfusion.Blazor.DropDowns.ChangeEventArgs<string, Chauffeur> args)
+        {
+            if (args.ItemData != null) //JSR 2021-11-08
+            {
+                EmployeDaoImpl dao = new();
+                dao.Cnx_string = Tex;
+                List<string> message = dao.GetExpirationStatus(args.ItemData.sout_id);
+                foreach (string m in message)
+                {
+                    MessagesToast.show_message("WARNING", m);
+                }
+            }
+        }
+        bool firstOpenDialog = true;
+        private void OnChangeTrailer(Syncfusion.Blazor.DropDowns.ChangeEventArgs<string, veh> args) //JSR 2021-07-06
+        {
+            if (!firstOpenDialog && currentRemorque != null && choixRemorque == null && (args.PreviousItemData != null && currentRemorque != args.PreviousItemData.veh_no && currentRemorque != null || args.PreviousItemData == null && args.ItemData != null))
+            {
+                choixRemorque = Resources.SfResources.Assign_Trailer;
+            }
+            firstOpenDialog = false;
+        }
+        private void ChangeTypeRdvD()
+        {
+            EndRdvD = false;
+            DateTimeDebut = true;
+            if (currentRdv.TypeRdv == Resources.SfResources.Between)
+            {
+                EndRdvD = true;
+            }
+            if (currentRdv.TypeRdv == Resources.SfResources.Up_To)
+            {
+                EndRdvD = true;
+                rdvD = DateTime.Parse("00:00");
+                DateTimeDebut = false;
+            }
+        }
+        public void CustomizeCellToolBox(Syncfusion.Blazor.Grids.QueryCellInfoEventArgs<Appel> args)
+        {
+            if (IsStatutFin(args.Data.statut))
+            {
+                args.Cell.AddClass(new string[] { "GrisPale" });
+
+            }
+        }
+        private async Task onChange(Microsoft.AspNetCore.Components.ChangeEventArgs args)
+        {
+            if (args.Value.ToString() == "True")
+            {
+                var CurrentView = await GridVoyage.GetCurrentViewRecordsAsync();
+                var IsVisible = CurrentView.Where(x => MAINClass.from_statut(x.statut) != "4" && MAINClass.from_statut(x.statut) != "7");
+                List<int> termsList = new List<int>();
+
+                foreach (var item in IsVisible)
+                {
+                    var rowindex = await GridVoyage.GetRowIndexByPrimaryKeyAsync(item.seq);
+                    termsList.Add(rowindex);
+                }
+                await GridVoyage.SelectRowsAsync(termsList.ToArray());
+            }
+            else
+            {
+                await GridVoyage.ClearSelectionAsync();
+            }
+        }
+        private async Task changeAdressValue(Syncfusion.Blazor.DropDowns.ChangeEventArgs<string, Clad> args) // JSR 2021-05-27
+        {
+            if (!BlockBindValue) // Prévenir les deux changements du bind-value lors du premier open JSR 2021-09-27
+            {
+                if (args.ItemData != null && AddressValueDispatch != null && args.ItemData.clad != null && AvancerClad.formatted_address != null)
+                {
+                    AvancerClad.adresseMaitre = args.ItemData.adresseMaitre;
+                    AvancerClad.clad = args.ItemData.clad;
+                    AvancerClad.cladMaitre = args.ItemData.cladMaitre;
+                    AvancerClad.code = args.ItemData.code;
+                    AvancerClad.formatted_address = args.ItemData.formatted_address;
+                    AvancerClad.geo = args.ItemData.geo;
+                    AvancerClad.gpslat = args.ItemData.gpslat;
+                    AvancerClad.gpslng = args.ItemData.gpslng;
+                    AvancerClad.gpsPolyCoordonnee = args.ItemData.gpsPolyCoordonnee;
+                    AvancerClad.Id = args.ItemData.Id;
+                    AvancerClad.nom = args.ItemData.nom;
+                    AvancerClad.pays = args.ItemData.pays;
+                    AvancerClad.porte = args.ItemData.porte;
+                    AvancerClad.prov = args.ItemData.prov;
+                    AvancerClad.rue = args.ItemData.rue;
+                    AvancerClad.suite = args.ItemData.suite;
+                    AvancerClad.tel = args.ItemData.tel;
+                    AvancerClad.ville = args.ItemData.ville;
+                    AvancerClad.VillesAndSousVilles = new List<string>(); //JSR 2021-06-01
+                    AvancerClad.VillesAndSousVilles.Add(AvancerClad.ville); //JSR 2021-06-01
+                    StateHasChanged();
+                }
+                else //JSR 2021-06-03
+                {
+
+                    if (AddressValueDispatch == null || AddressValueDispatch == "" || AvancerClad.formatted_address == null) //JSR 2021-06-15
+                    {
+                        ListAdresseDispatch = null;
+                        ListAdresseDispatch = new List<Clad>();//JSR 2021-06-15
+                        AvancerClad.nom = null;//JSR 2021-06-15
+                        AvancerClad.clad = null;//JSR 2021-06-15
+                        AvancerClad.ville = null;//JSR 2021-06-15
+                    }
+                    StateHasChanged();
+                }
+            }
+
+        }
+        private async void changeCladName(Syncfusion.Blazor.DropDowns.ChangeEventArgs<string, Clad> args) //JSR 2021-05-04
+        {
+            Clad EventClad = args.ItemData;
+            Clad PreviousClad = args.PreviousItemData;
+            if (CurrentChoixModif == "Google")
+            { //JSR 2021-07-20 bug bind value
+                if (EventClad != null && EventClad.ville != null) //sert à avoir la nouvelle ville et le clad du nom sélectionner
+                {
+                    AvancerClad.nom = EventClad.nom;
+                    AvancerClad.ville = EventClad.ville;
+                    AvancerClad.clad = EventClad.clad;
+                    StateHasChanged();
+                }
+                else if (EventClad != null && EventClad.ville == null)
+                {
+                    AvancerClad.nom = EventClad.nom;
+                }
+                //AvancerClad = Clad.AddNameToAdress(AvancerClad, Tex); JSR 2021-06-08
+                StateHasChanged();
+            }
+        }
+        private async Task openDivAdressDispatch() // JSR 2021-06-10
+        {
+            if (AddressValueDispatch != "") //JSR 2021-06-01
+            {
+                await AvncCombo.ShowPopup();
+            }
+
+        }
+        private async Task onChangeAddrEmpl(Microsoft.AspNetCore.Components.ChangeEventArgs args, string id) //JSR 2021-05-04
+        {
+            string adresse = args.Value.ToString();
+            string result = await JSRuntime.InvokeAsync<string>("getGeoAdress", adresse, id);
+            //currentCLad = await Clad.ChangeClad(args.Value.ToString(), Tex, result);
+            AvancerClad = await Clad.ChangeClad(args.Value.ToString(), Tex, result); // JSR 2021-06-10
+            StateHasChanged();
+        }
+        private async Task changeAdressValue_AdrCol(Syncfusion.Blazor.DropDowns.ChangeEventArgs<string, Clad> args)
+        {
+            if (!BlockBindValue) // Prévenir les deux changements du bind-value lors du premier open 
+            {
+                if (args.ItemData != null && AddressValueDispatch != null && args.ItemData.clad != null && AvancerClad.formatted_address != null)
+                {
+                    AvancerClad.adresseMaitre = args.ItemData.adresseMaitre;
+                    AvancerClad.clad = args.ItemData.clad;
+                    AvancerClad.cladMaitre = args.ItemData.cladMaitre;
+                    AvancerClad.code = args.ItemData.code;
+                    AvancerClad.formatted_address = args.ItemData.formatted_address;
+                    AvancerClad.geo = args.ItemData.geo;
+                    AvancerClad.gpslat = args.ItemData.gpslat;
+                    AvancerClad.gpslng = args.ItemData.gpslng;
+                    AvancerClad.gpsPolyCoordonnee = args.ItemData.gpsPolyCoordonnee;
+                    AvancerClad.Id = args.ItemData.Id;
+                    AvancerClad.nom = args.ItemData.nom;
+                    AvancerClad.pays = args.ItemData.pays;
+                    AvancerClad.porte = args.ItemData.porte;
+                    AvancerClad.prov = args.ItemData.prov;
+                    AvancerClad.rue = args.ItemData.rue;
+                    AvancerClad.suite = args.ItemData.suite;
+                    AvancerClad.tel = args.ItemData.tel;
+                    AvancerClad.ville = args.ItemData.ville;
+                    AvancerClad.VillesAndSousVilles = new List<string>();
+                    AvancerClad.VillesAndSousVilles.Add(AvancerClad.ville);
+                    StateHasChanged();
+                }
+                else
+                {
+                    if (AddressValueDispatch == null || AddressValueDispatch == "" || AvancerClad.formatted_address == null)
+                    {
+                        ListAdresseDispatch = null;
+                        ListAdresseDispatch = new List<Clad>();
+                        AvancerClad.nom = null;
+                        AvancerClad.clad = null;
+                        AvancerClad.ville = null;
+                    }
+                    StateHasChanged();
+                }
+            }
+
+            BlockBindValue = false;
+
+        }
+        private async void changeCladNameChoix(Syncfusion.Blazor.DropDowns.ChangeEventArgs<string, Clad> args) // JSR 2021-06-08
+        {
+            Clad EventClad = args.ItemData;
+            Clad PreviousClad = args.PreviousItemData;
+            if (CurrentChoixDispatch == "Google")
+            {
+                if (EventClad != null && EventClad.ville != null) //sert à avoir la nouvelle ville et le clad du nom sélectionner
+                {
+                    currentCLad.nom = EventClad.nom;
+                    currentCLad.ville = EventClad.ville;
+                    currentCLad.clad = EventClad.clad;
+                    StateHasChanged();
+                }
+                else if (EventClad != null && EventClad.ville == null)
+                {
+                    currentCLad.nom = EventClad.nom;
+                }
+                StateHasChanged();
+            }
+        }
+
+        private bool IsStatutFin(string statut)
+        {
+            List<string> StatutFin = new() { "4", "7" };
+            return StatutFin.Contains(MAINClass.from_statut(statut));
+        }
+        private bool val_rdvD()
+        {
+            if (DateRdv == null) { DialogMessage.Msgbox("Vous devez choisir une date de rendez-vous", "Modifier RDV"); return false; }
+
+            //if (currentRdv.TypeRdv == null || currentRdv.TypeRdv == "") { DialogMessage.Msgbox("Vous devez choisir un type de rendez-vous", "Modifier RDV"); return false; }20210430 -PB-
+
+            return true;
+        }
+        private bool val_rdvBetweenD()
+        {
+            if (!val_rdvD())
+            {
+                return false;
+            }
+            if (rdvFinD == null) { DialogMessage.Msgbox("Vous devez choisir une heure de fin de rendez-vous", "Modifier voyage"); return false; }
+            if (rdvFinD != null && rdvD != null)
+            {
+                if (rdvD.Value >= rdvFinD.Value)//if (rdvD >= rdvFinD)20210430 -PB-
+                {
+                    DialogMessage.Msgbox("Vous devez choisir une heure de fin de rendez-vous supérieur à celle de début", "Modifier voyage"); return false;
+
+                }
+            }
+
+
+            return true;
+        }
+        private bool val_Sout(String sout, bool ck_hazmat)//20210526 val_Sout(String sout)
+        {
+            if (sout != null && sout != "" && sout != "0")
+            {
+                try
+                {
+                    Chauffeur chauffeur = new Chauffeur();
+                    string sql = "select sout_dt_exp,dt_exp_mat_danger,sout.ck_mat_danger from sout(nolock) where sout_no = " + MAINClass.extract2(sout, 1, " ");
+                    SqlConnection conn = new SqlConnection(Tex);
+                    SqlCommand command = new SqlCommand(sql, conn);
+                    conn.Open();
+                    SqlDataReader reader = command.ExecuteReader();
+                    if (reader.Read())
+                    {
+                        chauffeur.expiration_permis = reader["sout_dt_exp"].ToString();
+                        chauffeur.expiration_permis_hazmat = reader["dt_exp_mat_danger"].ToString();
+                        chauffeur.valide_hazmat = Convert.ToBoolean(reader["ck_mat_danger"].ToString());
+                    }
+                    conn.Close();
+                    int DateNow = Int32.Parse(DateTime.Now.Date.ToString("yyyyMMdd"));
+                    if (chauffeur.expiration_permis != null && chauffeur.expiration_permis != "")
+                    {
+                        int DateExpiration = Int32.Parse(chauffeur.expiration_permis);
+                        if (DateNow > DateExpiration && DateExpiration != 0)
+                        {
+                            MessagesToast.show_message("WARNING", Resources.SfResources.License_Not_Valid); return false;
+                        }
+                    }
+                    if (ck_hazmat)//20210526
+                    {
+                        if (chauffeur.expiration_permis_hazmat != null && chauffeur.expiration_permis_hazmat != "" && chauffeur.valide_hazmat)//20210526 if (chauffeur.expiration_permis_hazmat != null && chauffeur.expiration_permis != "" && chauffeur.valide_hazmat)
+                        {
+                            int DateExpirationHazmat = Int32.Parse(chauffeur.expiration_permis_hazmat);
+                            if (DateNow > DateExpirationHazmat && DateExpirationHazmat != 0)
+                            {
+                                MessagesToast.show_message("WARNING", Resources.SfResources.Hazmat_License_Not_Valid); return false;
+                            }
+                        }
+                    }
+                    return true;
+                }
+                catch (Exception xx)
+                {
+                    MAINClass.write_log("ERREUR ComponentRDV.val_Sout " + xx.ToString());//20230321 MAINClass.write_log("ERREUR DialogChoixAction.val_Sout " + xx.ToString());
+                    return false;
+                }
+            }
+            else
+            {
+                return true;
+            }
+        }
+        public async void validInputDispatch() // JSR 2021-06-10
+        {
+            //AvancerClad.formatted_address = AddressValueDispatch; // JSR 2021-06-08 fix pour toggle le valueChange
+            if (AddressValueDispatch == null || AddressValueDispatch.Trim() == "")
+            {
+                if (ListAdresseDispatch != null)
+                {
+                    ListAdresseDispatch.Clear();
+                }
+                ListAdresseDispatch = null;
+                StateHasChanged();
+            }
+        }
+        public async Task KeyPressDispatch() // JSR 2021-06-10
+        {
+            InputTimerDispatch.Stop();
+            setAddressTimerDispatch();
+        }
+
+
+        private void avancerLIV(Appel appelLiv)
+        {
+            //if (EmplClad != null) JSR 2021-05-04
+            monitoring.SetButton("Avancer LIV"); // JSR 2021-11-18
+            monitoring.AddMonitoring("voyage", appelLiv.no);// JSR 2021-11-29
+            if (CurrentChoixModif == "Google")
+            {
+                AvancerClad = Clad.AddNameToAdress(AvancerClad, Tex); // JSR 2021-06-10
+            }
+            if (AvancerClad.clad != null)
+            {
+                SqlCommand command;
+                SqlDataReader Reader;
+                SqlConnection conn = new SqlConnection(Tex);
+                String sql;
+                Clad clad = new Clad();
+                string sout = "0";
+                try
+                {
+                    //sql = "select * from clads where id=" + EmplClad; JSR 2021-05-04
+                    sql = "select * from clads(nolock) where id=" + AvancerClad.clad; //JSR 2021-05-04
+                    conn.Open();
+                    command = new SqlCommand(sql, conn);
+                    Reader = command.ExecuteReader();
+                    if (Reader.Read())
+                    {
+                        clad.loadFromBd(Reader);
+                    }
+                    Reader.Close(); Reader.DisposeAsync();
+                    sql = "select top 1 appel_sout from voyages(nolock) where appel_no = @num and appel_supp = 0 and ck_switch = 0 and appel_type = 'CUE' and Appel_seq<@seq order by appel_seq desc";
+                    //sql = "select top 1 appel_sout from voyages where appel_no = @num and appel_supp = 0 and appel_ck_switch_avancer = 0 and ck_switch = 0 and appel_type = 'CUE' and Appel_seq<@seq order by appel_seq desc";//20210803 -PB-
+                    command = new SqlCommand(sql, conn);
+                    command.Parameters.AddWithValue("@num", appelLiv.no);
+                    command.Parameters.AddWithValue("@seq", appelLiv.seq);
+                    Reader = command.ExecuteReader();
+                    if (Reader.Read())
+                    {
+                        sout = Reader["appel_sout"].ToString();
+                    }
+                    Reader.Close(); Reader.DisposeAsync();
+                    //20220613 -PB-
+                    List<ChargeVoyage> ChargeVoyages = new ChargeVoyageDao(Tex).GetAllChargeVoyByNo(appelLiv.no).ChargeVoyage;
+                    sql = "select * from voyages where Appel_supp=0 and Appel_no=" + appelLiv.no + " and Appel_seq>" + appelLiv.seq;
+                    command = new SqlCommand(sql, conn);
+                    Reader = command.ExecuteReader();
+                    while (Reader.Read())
+                    {
+                        MAINClass.suivi_voyages(Tex, Reader["Appel_id"].ToString(), "Appel_seq", (Convert.ToInt32(Reader["Appel_seq"]) + 2).ToString(), Reader["Appel_seq"].ToString(), default_oper, appelLiv.no, Reader["Appel_seq"].ToString());
+                        //20210803 Mettre toutes les prochaines seq_sout=0 puisqu'on enleve le chauffeur de ces seq !!! Mettre sout=0 !!! Mettre statut=0 !!!
+                        MAINClass.suivi_voyages(Tex, Reader["Appel_id"].ToString(), "Appel_seq_sout", "0", Reader["Appel_seq_sout"].ToString(), default_oper, appelLiv.no, Reader["Appel_seq"].ToString());
+                        MAINClass.suivi_voyages(Tex, Reader["Appel_id"].ToString(), "Appel_statut", "0", Reader["Appel_statut"].ToString(), default_oper, appelLiv.no, Reader["Appel_seq"].ToString());
+                        MAINClass.suivi_voyages(Tex, Reader["Appel_id"].ToString(), "Appel_sout", "0", Reader["Appel_sout"].ToString(), default_oper, appelLiv.no, Reader["Appel_seq"].ToString());
+                        foreach (ChargeVoyage charge in ChargeVoyages)//20220613 -PB-
+                        {
+                            if (charge.ch_seq == Reader["Appel_seq"].ToString())
+                            {
+                                MAINClass.suivi_charges_voyages(Tex, charge.ch_id.ToString(), "ch_seq", (Convert.ToInt32(Reader["Appel_seq"]) + 2).ToString(), charge.ch_seq, default_oper);
+                            }
+                        }
+                        //20210803 -PB-
+                        //int seq = MAINClass.GetSequence(Convert.ToInt32(Reader["Appel_sout"].ToString()), Reader["appel_dt_deb"].ToString(), Tex);
+                        //MAINClass.suivi_voyages(Tex, Reader["Appel_id"].ToString(), "Appel_seq_sout", (seq + 2).ToString(), Reader["Appel_seq_sout"].ToString(), default_oper, appelLiv.no, Reader["Appel_seq_sout"].ToString());//JSR 2021-06-29
+                        //MAINClass.suivi_voyages(Tex, Reader["Appel_id"].ToString(), "Appel_seq_sout", (Convert.ToInt32(Reader["Appel_seq_sout"]) + 2).ToString(), Reader["Appel_seq_sout"].ToString(), default_oper, appelLiv.no, Reader["Appel_seq_sout"].ToString());//JSR 2021-06-29
+                    }
+                    conn.Close(); conn.Dispose(); conn = null;//ADM Optimisation IIS 20201104
+                    Appel LIVCopie1 = appelLiv;
+                    int sequence = Convert.ToInt32(appelLiv.seq);
+                    //int sout_sequence = Convert.ToInt32(appelLiv.sout_seq); //JSR 2021-06-29
+                    MAINClass.suivi_voyages(Tex, appelLiv.id, "Appel_seq", (sequence + 2).ToString(), appelLiv.seq, default_oper, appelLiv.no, appelLiv.seq);
+                    MAINClass.suivi_voyages(Tex, appelLiv.id, "Appel_seq_sout", "0", appelLiv.sout_seq, default_oper, appelLiv.no, appelLiv.seq);//20210803 appel_seq a la fin et non appel_seq_sout !!! MAINClass.suivi_voyages(Tex, appelLiv.id, "Appel_seq_sout", "0", appelLiv.sout_seq, default_oper, appelLiv.no, appelLiv.sout_seq);//JSR 2021-06-29
+                    //MAINClass.suivi_voyages(Tex, appelLiv.id, "Appel_seq_sout", (sout_sequence + 2).ToString(), appelLiv.sout_seq, default_oper, appelLiv.no, appelLiv.sout_seq);//JSR 2021-06-29
+                    MAINClass.suivi_voyages(Tex, appelLiv.id, "Appel_statut", "0", appelLiv.statut_no, default_oper, appelLiv.no, appelLiv.seq);
+                    MAINClass.suivi_voyages(Tex, appelLiv.id, "Appel_sout", "0", appelLiv.sout_no, default_oper, appelLiv.no, appelLiv.seq);
+                    foreach (ChargeVoyage charge in ChargeVoyages)//20220613 -PB-
+                    {
+                        if (charge.ch_seq == appelLiv.seq)
+                        {
+                            MAINClass.suivi_charges_voyages(Tex, charge.ch_id.ToString(), "ch_seq", (sequence + 2).ToString().ToString(), charge.ch_seq, default_oper);
+                        }
+                    }
+                    sql = "insert into voyages(appel_no,appel_cli,appel_seq,appel_type,appel_clad,appel_cont,";
+                    sql += "appel_nom,appel_porte,appel_suite,appel_rue,appel_ville,appel_prov,appel_code,";
+                    sql += "appel_tel,appel_pays,appel_statut,appel_date,appel_debut,appel_dt_deb,appel_dt_fin,Appel_conf, appel_poids,";
+                    sql += "Appel_bon,Appel_ref,appel_remarque,pal_type,appel_pal,appel_esp,appel_hr_rdv_de,appel_hr_rdv_a,appel_Secteur,appel_type_AR,appel_remorque_proprio,appel_sout,";
+                    sql += "Appel_remorque,appel_ck_switch_avancer,appel_seq_sout,appel_veh)  VALUES (@num,@client,@seq,@type,@clad,0,@nom,@porte,@suite,@rue,@ville,@prov,@code,@tel,@pays,@statut,@date,0,@date,@date,0,@poids,@bon,@ref,@remarque,0,@pal,@esp,0,0,@secteur,'Aller',0,@sout,@remorque,1,@appel_seq_sout,@appel_veh)"; ////JSR 2021-06-29 ajout appel_sout_seq
+                    //sql += "Appel_remorque,appel_ck_switch_avancer)  VALUES (@num,@client,@seq,@type,@clad,0,@nom,@porte,@suite,@rue,@ville,@prov,@code,@tel,@pays,@statut,@date,0,@date,@date,0,@poids,@bon,@ref,@remarque,0,@pal,@esp,0,0,@secteur,'Aller',0," +
+                    //    "(select appel_sout from voyages where appel_no = @num and appel_supp=0 and appel_ck_switch_avancer=0 and ck_switch=0 and appel_type='CUE' and Appel_seq < @seq),@remorque,1)";
+                    conn = new SqlConnection(Tex);
+                    conn.Open();
+                    command = new SqlCommand(sql, conn);
+                    command.Parameters.AddWithValue("@num", appelLiv.no);
+                    command.Parameters.AddWithValue("@date", appelLiv.appel_date.ToString("yyyyMMdd"));
+                    command.Parameters.AddWithValue("@client", appelLiv.compte);
+                    command.Parameters.AddWithValue("@seq", sequence);
+                    command.Parameters.AddWithValue("@appel_seq_sout", (sout == null || sout == "" || sout == "0") ? "0" : MAINClass.GetSequence(Convert.ToInt32(sout), appelLiv.appel_date.ToString("yyyyMMdd"), Tex).ToString());//20220104 command.Parameters.AddWithValue("@appel_seq_sout", sout == "0" ? "0" : MAINClass.GetSequence(Convert.ToInt32(sout), appelLiv.appel_date.ToString("yyyyMMdd"), Tex).ToString()); //20210803 -PB-
+                    //command.Parameters.AddWithValue("@appel_seq_sout", MAINClass.GetSequence(Convert.ToInt32(sout),appelLiv.appel_date.ToString("yyyyMMdd"),Tex)); 
+                    command.Parameters.AddWithValue("@type", "LIV");
+                    command.Parameters.AddWithValue("@clad", clad.clad);
+                    command.Parameters.AddWithValue("@nom", clad.nom);
+                    command.Parameters.AddWithValue("@suite", "0");
+                    command.Parameters.AddWithValue("@prov", clad.prov);
+                    command.Parameters.AddWithValue("@code", clad.code);
+                    //command.Parameters.AddWithValue("@code", "0");//20220627 -PB-
+                    command.Parameters.AddWithValue("@tel", "0");
+                    command.Parameters.AddWithValue("@porte", clad.porte);
+                    command.Parameters.AddWithValue("@rue", clad.rue);
+                    //command.Parameters.AddWithValue("@statut", appelLiv.statut_no); JSR 2021-04-29
+                    command.Parameters.AddWithValue("@statut", sout == "0" ? "0" : "2"); //20210803 -PB-
+                    //command.Parameters.AddWithValue("@statut", appelLiv.statut_no != null ? appelLiv.statut_no : "0"); //JSR 2021-04-29
+                    command.Parameters.AddWithValue("@ville", clad.ville);
+                    command.Parameters.AddWithValue("@pays", clad.pays);
+                    command.Parameters.AddWithValue("@remarque", appelLiv.remarque == null ? "0" : appelLiv.remarque);
+                    command.Parameters.AddWithValue("@ref", appelLiv.reference == null ? "0" : appelLiv.reference);
+                    command.Parameters.AddWithValue("@poids", "0");
+                    command.Parameters.AddWithValue("@bon", appelLiv.bon == null ? "0" : appelLiv.bon);
+                    //   command.Parameters.AddWithValue("@type_pal", clad.palette == null ? "0" : clad.palette); // faire palette
+                    command.Parameters.AddWithValue("@pal", "0");
+                    command.Parameters.AddWithValue("@esp", "0");
+                    //command.Parameters.AddWithValue("@secteur", appelLiv.secteur); JSR 2021-04-29
+                    command.Parameters.AddWithValue("@secteur", appelLiv.secteur != null ? appelLiv.secteur : "0");//JSR 2021-04-29
+                    //command.Parameters.AddWithValue("@sout", appelLiv.sout_no);
+                    command.Parameters.AddWithValue("@sout", sout);
+                    //command.Parameters.AddWithValue("@remorque", appelLiv.remorque); JSR 2021-04-29
+                    command.Parameters.AddWithValue("@remorque", appelLiv.remorque != null ? appelLiv.remorque : "0");//JSR 2021-04-29
+                    command.Parameters.AddWithValue("@appel_veh", appelLiv.veh_no != null ? appelLiv.veh_no : "0");//JSR 2021-04-29
+                    command.ExecuteNonQuery();
+                    // ADM Insert suivi quand ajout voyages 2021-10-04
+                    string sqlSuivi = "Insert into suivi_voyages(appel_no,appel_seq,appel_date,appel_heure,appel_oper,appel_field,appel_old,appel_new)" +
+                                    //"values(@num,@seq," + DateTime.Now.ToString("yyyyMMdd") + "," + DateTime.Now.ToString("HHmm") + " ,'" + default_oper + "','Création','0','0')";//20220218 -PB-
+                                    "values(@num,@seq," + DateTime.Now.ToString("yyyyMMdd") + "," + DateTime.Now.ToString("HHmm") + " ,'" + default_oper + "','Création','Dispatch','Avance')";
+                    command.CommandText = sqlSuivi;
+                    command.ExecuteNonQuery();
+                    command.CommandText = sql;
+                    command.Parameters["@seq"].Value = sequence + 1;
+                    command.Parameters["@appel_seq_sout"].Value = "0";//20210803 -PB-
+                    command.Parameters["@statut"].Value = "0";
+                    command.Parameters["@sout"].Value = "0";
+                    command.Parameters["@type"].Value = "CUE";
+                    command.Parameters["@appel_veh"].Value = "0";
+                    command.ExecuteNonQuery();
+                    // ADM Insert suivi quand ajout voyages 2021-10-04
+                    command.CommandText = sqlSuivi;
+                    command.ExecuteNonQuery();
+                    conn.Close(); conn.CloseAsync(); conn = null; // ADM Close 20201207
+                    MessagesToast.show_message("MODIFICATION");
+                }
+                catch (Exception xx)
+                {
+                    MessagesToast.ErrorToast(xx.ToString());
+                }
+                DialogChoixAppelEmpl.HideAsync();
+                GridVoyage.ClearSelectionAsync();
+                currentLiv = new Appel();
+                load_appels();
+                StateHasChanged();
+            }
+            else
+            {
+                MessagesToast.show_message("WARNING");
+            }
+        }
+        private void Choix_Adresse_save()
+        {
+            //if (currentCLad != null)// JSR 2021-05-04
+            monitoring.SetButton("Modifier Adresse"); // JSR 2021-11-18
+            monitoring.AddMonitoring("voyage", currentApp.no);// JSR 2021-11-29
+            if (CurrentChoixDispatch == "Google")
+            {
+                AvancerClad = Clad.AddNameToAdress(AvancerClad, Tex); // JSR 2021-06-10
+            }
+            if (AvancerClad != null && AvancerClad.clad != null && AvancerClad.ville != null) // JSR 2021-05-04 //JSR 2021-05-20 ajout ville//JSR 2021-06-10 changer currentClad pour AvancerClad
+            {
+                //Clad.AddNameToAdress(AvancerClad, Tex); // JSR 2021-06-08
+                //20210423 -PB-
+                //MAINClass.suivi_clads(Tex, AvancerClad.clad.ToString(), "nom", currentCLad.nom, currentApp.nom, default_oper);//JSR 2021-06-10 changer currentClad pour AvancerClad
+
+                //update
+                string log = "Appel avant modifié ligne 10456 Dispatch.cs : Clad : " + currentApp.clad + " No d'Appel : " + currentApp.no + " Seq d'Appel : " + currentApp.seq; //PN 2021/02/18
+                MAINClass.write_log(log);
+                MAINClass.suivi_voyages(Tex, currentApp.id, "Appel_clad", AvancerClad.clad, currentApp.clad, default_oper, currentApp.no, currentApp.seq);
+                log = "Appel après modifié ligne 10459 Dispatch.cs : Clad : " + currentApp.clad + " No d'Appel : " + currentApp.no + " Seq d'Appel : " + currentApp.seq; //PN 2021/02/18
+                MAINClass.write_log(log);
+                MAINClass.suivi_voyages(Tex, currentApp.id, "Appel_nom", AvancerClad.nom, currentApp.nom, default_oper, currentApp.no, currentApp.seq); //JSR 2021-06-10 changer currentClad pour AvancerClad
+                MAINClass.suivi_voyages(Tex, currentApp.id, "Appel_rue", AvancerClad.rue, currentApp.rue, default_oper, currentApp.no, currentApp.seq);//JSR 2021-06-10 changer currentClad pour AvancerClad
+                MAINClass.suivi_voyages(Tex, currentApp.id, "Appel_porte", AvancerClad.porte, currentApp.porte, default_oper, currentApp.no, currentApp.seq);//JSR 2021-06-10 changer currentClad pour AvancerClad
+                MAINClass.suivi_voyages(Tex, currentApp.id, "Appel_ville", AvancerClad.ville, currentApp.ville, default_oper, currentApp.no, currentApp.seq);//JSR 2021-06-10 changer currentClad pour AvancerClad
+                MAINClass.suivi_voyages(Tex, currentApp.id, "Appel_pays", AvancerClad.pays, currentApp.pays, default_oper, currentApp.no, currentApp.seq);//JSR 2021-06-10 changer currentClad pour AvancerClad
+                MAINClass.suivi_voyages(Tex, currentApp.id, "Appel_prov", AvancerClad.prov, currentApp.prov, default_oper, currentApp.no, currentApp.seq);//JSR 2021-06-10 changer currentClad pour AvancerClad
+
+                MessagesToast.show_message("Modification");
+                load_appels();
+                DialogChoixAdresse.HideAsync();
+            }
+
+        }
+        private void Choix_Adresse_close()
+        {
+            monitoring.SetBtnCloseDialog(); // JSR 2021-11-18
+            monitoring.AddMonitoring();// JSR 2021-11-18
+            DialogChoixAdresse.HideAsync();
+            //  JSRuntime.InvokeAsync<string>("initialize", null, ObjectReference);
+        }
+        private void InitializeRdv()
+        {
+            //DateRdv = null;
+            monitoring.SetButton("Initialiser Rendez-Vous"); // JSR 2021-11-18
+            monitoring.AddMonitoring();// JSR 2021-11-18
+            rdvD = null;
+        }
+        private async void ModifyRdv()
+        {
+            try
+            {
+                monitoring.SetButton("Modifier Rendez-Vous"); // JSR 2021-11-18
+                bool erreur = false;
+                string sql = "select *,appel_voy.Appel_con from voyages(NOLOCK) INNER JOin appel_voy on  appel_voy.appel_no=voyages.appel_no where voyages.Appel_id=@id AND appel_voy.ck_appel_auto NOT IN (1);"; //"select *,appel_voy.Appel_con from voyages(NOLOCK) INNER JOin appel_voy on  appel_voy.appel_no=voyages.appel_no where voyages.Appel_id=@id;"; PN 2021/01/18
+                SqlConnection conn = new SqlConnection(Tex);
+                conn.Open();
+                SqlCommand command = new SqlCommand(sql, conn);
+                command.Parameters.AddWithValue("@id", currentRdv.id);
+                SqlDataReader reader = command.ExecuteReader();
+                string oper_no = await sessionStorage.GetItemAsync<string>("oper_no");
+                //20210514
+                if (reader.Read())
+                {
+                    monitoring.AddMonitoring("voyage", reader["Appel_no"].ToString());// JSR 2021-11-25
+                    string statut = reader["appel_statut"].ToString();
+                    MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_ck_rdv", currentRdv.Appel_ck_rdv.ToString(), reader["Appel_ck_rdv"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                    if (currentRdv.TypeRdv == null)
+                    {
+                        MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_date", DateRdv.Value.ToString("yyyyMMdd"), reader["appel_date"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                        //20211007 -PB-
+                        if (statut == "0" || statut == "1" || statut == "2" || statut == "5")
+                        {
+                            MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_dt_deb", DateRdv.Value.ToString("yyyyMMdd"), reader["Appel_dt_deb"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                            //MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_hr_deb", "0", reader["Appel_hr_deb"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());//20211020 -PB-
+                            MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_dt_fin", DateRdv.Value.ToString("yyyyMMdd"), reader["Appel_dt_fin"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                            //MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_hr_fin", "0", reader["Appel_hr_fin"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());//20211020 -PB-
+                        }
+                        MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_hr_rdv_a", "0", reader["appel_hr_rdv_a"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                        MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_hr_rdv_de", "0", reader["appel_hr_rdv_de"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                        MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_debut", "0", reader["Appel_debut"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                        MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_fin", "0", reader["Appel_fin"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                        MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "ck_a_partir_de", "0", reader["ck_a_partir_de"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                    }
+                    if (currentRdv.TypeRdv == Resources.SfResources.Between || currentRdv.TypeRdv == Resources.SfResources.Up_To)
+                    {
+                        if (val_rdvBetweenD())
+                        {
+                            if (rdvD == null)
+                            {
+                                MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_date", DateRdv.Value.ToString("yyyyMMdd"), reader["appel_date"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                //20211007 -PB-
+                                if (statut == "0" || statut == "1" || statut == "2" || statut == "5")
+                                {
+                                    MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_dt_deb", DateRdv.Value.ToString("yyyyMMdd"), reader["Appel_dt_deb"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                    //MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_hr_deb", "0", reader["Appel_hr_deb"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());//20211020 -PB-
+                                    MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_dt_fin", DateRdv.Value.ToString("yyyyMMdd"), reader["Appel_dt_fin"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                    //20211020 -PB-MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_hr_fin", "0", reader["Appel_hr_fin"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                }
+                                MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_debut", "0", reader["appel_debut"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_hr_rdv_a", "0", reader["appel_hr_rdv_a"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "ck_a_partir_de", "0", reader["ck_a_partir_de"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                            }
+                            else
+                            {
+                                if (currentRdv.TypeRdv == Resources.SfResources.Between)
+                                {
+                                    MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_date", DateRdv.Value.ToString("yyyyMMdd"), reader["appel_date"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                    //20211007 -PB-
+                                    if (statut == "0" || statut == "1" || statut == "2" || statut == "5")
+                                    {
+                                        MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_dt_deb", DateRdv.Value.ToString("yyyyMMdd"), reader["Appel_dt_deb"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                        //20211020 -PB- MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_hr_deb", rdvD.Value.ToString("HHmm"), reader["Appel_hr_deb"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                        MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_dt_fin", DateRdv.Value.ToString("yyyyMMdd"), reader["Appel_dt_fin"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                        //20211020 -PB-MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_hr_fin", rdvFinD.Value.ToString("HHmm"), reader["Appel_hr_fin"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                    }
+                                    MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_debut", rdvD.Value.ToString("HHmm"), reader["appel_debut"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());//20210326 MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_debut", rdvD.Value.ToString("HHmm"), reader["appel_debut"].ToString(), oper_no, currentRdv.id, reader["Appel_seq"].ToString());
+                                    MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_hr_rdv_a", rdvFinD.Value.ToString("HHmm"), reader["appel_hr_rdv_a"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                    MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "ck_a_partir_de", "0", reader["ck_a_partir_de"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                }
+                                if (currentRdv.TypeRdv == Resources.SfResources.Up_To)
+                                {
+                                    MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_date", DateRdv.Value.ToString("yyyyMMdd"), reader["appel_date"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                    //20211007 -PB-
+                                    if (statut == "0" || statut == "1" || statut == "2" || statut == "5")
+                                    {
+                                        MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_dt_deb", DateRdv.Value.ToString("yyyyMMdd"), reader["Appel_dt_deb"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                        //20211020 -PB- MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_hr_deb", "0", reader["Appel_hr_deb"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                        MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_dt_fin", DateRdv.Value.ToString("yyyyMMdd"), reader["Appel_dt_fin"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                        //20211020 -PB- MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_hr_fin", rdvFinD.Value.ToString("HHmm"), reader["Appel_hr_fin"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                    }
+                                    MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_debut", "0", reader["appel_debut"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                    MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_hr_rdv_a", rdvFinD.Value.ToString("HHmm"), reader["appel_hr_rdv_a"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                    MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "ck_a_partir_de", "0", reader["ck_a_partir_de"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                }
+                            }
+                        }
+                        else
+                        {
+                            erreur = true;
+                        }
+                    }
+                    if (val_rdvD())
+                    {
+                        if (rdvD == null)
+                        {
+                            MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_date", DateRdv.Value.ToString("yyyyMMdd"), reader["appel_date"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                            //20211007 -PB-
+                            if (statut == "0" || statut == "1" || statut == "2" || statut == "5")
+                            {
+                                MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_dt_deb", DateRdv.Value.ToString("yyyyMMdd"), reader["Appel_dt_deb"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                //20211020 -PB-MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_hr_deb", "0", reader["Appel_hr_deb"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_dt_fin", DateRdv.Value.ToString("yyyyMMdd"), reader["Appel_dt_fin"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                //20211020 -PB-MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_hr_fin", "0", reader["Appel_hr_fin"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                            }
+                            MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_debut", "0", reader["appel_debut"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                            MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_hr_rdv_a", "0", reader["appel_hr_rdv_a"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                            MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "ck_a_partir_de", "0", reader["ck_a_partir_de"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                        }
+                        else
+                        {
+                            if (currentRdv.TypeRdv == Resources.SfResources.From_Time)
+                            {
+                                MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_date", DateRdv.Value.ToString("yyyyMMdd"), reader["appel_date"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                //20211007 -PB-
+                                if (statut == "0" || statut == "1" || statut == "2" || statut == "5")
+                                {
+                                    MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_dt_deb", DateRdv.Value.ToString("yyyyMMdd"), reader["Appel_dt_deb"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                    //20211020 -PB-MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_hr_deb", rdvD.Value.ToString("HHmm"), reader["Appel_hr_deb"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                    MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_dt_fin", DateRdv.Value.ToString("yyyyMMdd"), reader["Appel_dt_fin"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                    //20211020 -PB-MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_hr_fin", "0", reader["Appel_hr_fin"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                }
+                                MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_debut", rdvD.Value.ToString("HHmm"), reader["appel_debut"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_hr_rdv_a", "0", reader["appel_hr_rdv_a"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "ck_a_partir_de", "1", reader["ck_a_partir_de"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                            }
+                            if (currentRdv.TypeRdv == Resources.SfResources.At)
+                            {
+                                MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_date", DateRdv.Value.ToString("yyyyMMdd"), reader["appel_date"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                //20211007 -PB-
+                                if (statut == "0" || statut == "1" || statut == "2" || statut == "5")
+                                {
+                                    MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_dt_deb", DateRdv.Value.ToString("yyyyMMdd"), reader["Appel_dt_deb"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                    //20211020 -PB- MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_hr_deb", rdvD.Value.ToString("HHmm"), reader["Appel_hr_deb"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                    MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_dt_fin", DateRdv.Value.ToString("yyyyMMdd"), reader["Appel_dt_fin"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                    //20211020 -PB- MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "Appel_hr_fin", "0", reader["Appel_hr_fin"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                }
+                                MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_debut", rdvD.Value.ToString("HHmm"), reader["appel_debut"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "appel_hr_rdv_a", "0", reader["appel_hr_rdv_a"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                                MAINClass.suivi_voyages(Tex, reader["Appel_id"].ToString(), "ck_a_partir_de", "0", reader["ck_a_partir_de"].ToString(), oper_no, reader["Appel_no"].ToString(), reader["Appel_seq"].ToString());
+                            }
+                        }
+                    }
+                    else
+                    {
+                        erreur = true;
+                    }
+                    update_appel_voy(reader["Appel_no"].ToString());
+                }
+
+                reader.Close(); reader.DisposeAsync();//ADM Optimisation IIS 20201104
+                conn.Close(); conn.Dispose(); conn = null;//ADM Optimisation IIS 20201104
+                if (!erreur)
+                {
+                    DialogModifyRdv.HideAsync();
+                    //20210514 load();
+                    if (DataGrid_Rdv != null)
+                    {
+                        DataGrid_Rdv.Refresh();
+                    }
+                    if (popupToolsAppel)
+                    {
+                        load_appels();
+                    }
+                }
+            }
+            catch (Exception xx)
+            {
+                MessagesToast.ErrorToast(xx.ToString());
+            }
+        }
+        private async void ajoutAppelHoraire()//20220118 -PB-
+        {
+            try
+            {
+                string numero_appel_hor = "", appel_no = "", appel_seq = "", sql = "";
+                SqlConnection conn = new(Tex);
+                SqlCommand command = new();
+                SqlDataReader reader = null;
+                conn.Open();
+                try
+                {
+                    for (int i = 0; i <= 5; i++)//20220210 -PB-
+                    {
+                        sql = "SET LOCK_TIMEOUT 10 update operateurs with(tablockx) set service_en_cours = 'horaire', appel_en_cours=((select LEFT(isnull((select top 1 appel_no from (select appel_no from appel_hor(nolock) union select appel_no from appel_hor_fact(nolock) union select appel_en_cours as appel_no from operateurs(nolock) where oper_supp=0 and service_en_cours='horaire' and oper_no<>" + default_oper + ") temp where LEN(appel_no) = 8 order by appel_no desc),90000001),8)+1))  where oper_supp=0 and oper_no=" + default_oper;//20210713 -PB- ajout LEN(appel_no) = 8
+                        command = new SqlCommand(sql, conn); command.ExecuteNonQuery();
+                        command = new SqlCommand("SET LOCK_TIMEOUT -1", conn); command.ExecuteNonQuery();
+                        command = new SqlCommand("select * from operateurs(NOLOCK) where oper_supp=0 and oper_no=" + default_oper, conn);
+                        reader = command.ExecuteReader();
+                        if (reader.Read())
+                        {
+                            numero_appel_hor = reader["appel_en_cours"].ToString();
+                        }
+                        reader.Close();
+                        i = 6;
+                    }
+                }
+                catch
+                {
+
+                }
+                sql = "insert into appel_hor(appel_cie,appel_no,appel_date,appel_cli,appel_statut,appel_oper,appel_heure,appel_enreg,appel_reg,appel_dt_dem,appel_sout,appel_bon,appel_seq_sout) " +
+                                            "values(@appel_cie,@appel_no,@appel_date,@appel_cli,@appel_statut,@appel_oper,@appel_heure,@appel_enreg,@appel_reg,@appel_dt_dem,@appel_sout,@appel_bon,@appel_seq_sout);";
+
+                command = new("select * from voyages(nolock) where appel_id = " + currentHourlySout.id, conn);
+
+                reader = command.ExecuteReader();
+                if (reader.Read())
+                {
+                    appel_no = reader["appel_no"].ToString();
+                    appel_seq = reader["appel_seq"].ToString();
+                    command = new(sql, conn);
+                    command.Parameters.AddWithValue("@appel_cie", MAINClass.aff_rs(Tex, "appel_voy", "appel_cie", "appel_no", appel_no));
+                    command.Parameters.AddWithValue("@appel_no", numero_appel_hor);
+                    command.Parameters.AddWithValue("@appel_date", reader["appel_date"].ToString());
+                    command.Parameters.AddWithValue("@appel_cli", reader["appel_cli"].ToString());
+                    command.Parameters.AddWithValue("@appel_statut", "2");
+                    command.Parameters.AddWithValue("@appel_oper", default_oper);
+                    command.Parameters.AddWithValue("@appel_heure", reader["Appel_hr_deb"].ToString());
+                    command.Parameters.AddWithValue("@appel_enreg", "0");
+                    command.Parameters.AddWithValue("@appel_reg", "0");
+                    command.Parameters.AddWithValue("@appel_dt_dem", reader["Appel_dt_deb"].ToString());
+                    command.Parameters.AddWithValue("@appel_sout", currentHourlySout.ident);
+                    command.Parameters.AddWithValue("@appel_bon", reader["appel_bon"].ToString());
+                    command.Parameters.AddWithValue("@appel_seq_sout", MAINClass.GetSequence(Convert.ToInt32(currentHourlySout.ident), currentHourlySout.texte, Tex));
+                }
+                reader.Close();
+                command.ExecuteNonQuery();
+                command = new("insert into suivi_hor(appel_no,appel_date,appel_heure,appel_oper,appel_field,appel_old,appel_new) values('" + appel_no + "','" + DateTime.Now.ToString("yyyyMMdd") + "','" + DateTime.Now.ToString("HHmm") + "'," + default_oper + ",'Création','ComponentRDV','ajoutAppelHoraire')", conn);
+                command.ExecuteNonQuery();
+                MAINClass.suivi_voyages(Tex, currentHourlySout.id, "appel_hor", numero_appel_hor, "0", default_oper, appel_no, appel_seq);
+                conn.Close();
+                await DialogHourlyCall.HideAsync();
+                appel_hor_voy.RemoveAt(appel_hor_voy.Count - 1);
+                List<id_val> voy_restant = appel_hor_voy.ToList();
+                foreach (id_val voy in voy_restant)
+                {
+                    if (voy.ident == currentHourlySout.ident)
+                    {
+                        MAINClass.suivi_voyages(Tex, voy.id, "appel_hor", numero_appel_hor, "0", default_oper, appel_no, MAINClass.aff_rs(Tex, "voyages", "appel_seq", "appel_id", voy.id));
+                        appel_hor_voy.Remove(appel_hor_voy.Find(x => x.id == voy.id));
+                    }
+                }
+                if (appel_hor_voy.Count != 0)
+                {
+                    chaffeurHoraire();
+                }
+            }
+            catch (Exception xx)
+            {
+                MessagesToast.ErrorToast(xx.ToString());
+            }
+        }
+        private void inclureHoraireVoyage()//20220114 -PB-
+        {
+            try
+            {
+                List<id_val> voy_restant = appel_hor_voy.ToList();
+                foreach (id_val voy in voy_restant)
+                {
+                    if (voy.ident == currentHourlySout.ident)
+                    {
+                        SqlConnection conn = new(Tex);
+                        SqlCommand command = new("select  appel_hor,appel_no,appel_Seq from voyages(nolock) where appel_id = " + voy.id, conn);
+                        conn.Open();
+                        SqlDataReader reader = command.ExecuteReader();
+                        if (reader.Read())
+                        {
+                            MAINClass.suivi_voyages(Tex, voy.id, "Appel_hor", appel_hor, reader["appel_hor"].ToString(), default_oper, reader["appel_no"].ToString(), reader["appel_seq"].ToString());
+                        }
+                        reader.Close();
+                        conn.Close();
+                        //appel_hor_voy.RemoveAt(appel_hor_voy.Count - 1);
+                        appel_hor_voy.Remove(appel_hor_voy.Find(x => x.id == voy.id));
+                    }
+                }
+
+                DialogSoutHoraire.HideAsync();
+                chaffeurHoraire();
+
+            }
+            catch (Exception xx)
+            {
+                MessagesToast.ErrorToast(xx.ToString());
+            }
+        }
+        private void annulerHoraireVoyage()//20220114 -PB-
+        {
+            appel_hor_voy.RemoveAt(appel_hor_voy.Count - 1);
+            DialogSoutHoraire.HideAsync();
+
+            chaffeurHoraire();
+        }
+        public async void update_appel_voy(string appel_no)
+        {
+            MAINClass.write_log("Dispatch.update_appel_voy debut");
+            try
+            {
+                //await sGridAppels.Show();
+                DateTime dt_start = DateTime.Now;
+                SqlConnection conn2 = new SqlConnection(Tex);
+                conn2.Open();
+                SqlCommand command2;
+                SqlDataReader Reader2;
+                string DToday = DateTime.Now.ToString("yyyyMMdd");
+                string DYest = DateTime.Now.AddDays(-1).ToString("yyyyMMdd");
+
+                string sql = "select appel_voy.appel_no,voyage.appel_date,voyage.appel_debut from appel_voy(nolock) " +
+                            " cross apply(select top 1 Appel_sout,Appel_remarque,Appel_veh,Appel_dt_deb,Appel_date,Appel_debut,appel_statut from voyages(nolock) where  appel_voy.appel_no = voyages.appel_no order by Appel_date*1, Appel_debut*1) voyage" +
+                            " where appel_voy.appel_no=" + appel_no;
+
+                command2 = new SqlCommand(sql, conn2);
+                MAINClass.write_log("Dispatch.update_appel_voy sql= " + sql);
+                Reader2 = command2.ExecuteReader();
+                if (Reader2.Read())
+                {
+                    try
+                    {
+                        Appels appel = new AppelsDao(Tex).GetRDVByAppelNo(Reader2["appel_no"].ToString(), " and appel_supp = 0 ");
+                        bool valid = false;
+                        DateTime? dt = null;
+
+                        for (int i = 0; i < appel.liste_ori_statut.Count; i++)
+                        {
+                            if (MAINClass.from_statut(appel.liste_ori_statut[i]) != "8" && MAINClass.from_statut(appel.liste_ori_statut[i]) != "7" && MAINClass.from_statut(appel.liste_ori_statut[i]) != "4")
+                            {
+                                if (!String.IsNullOrEmpty(appel.liste_ori_rdv[i].TypeRdv))
+                                {
+                                    valid = true;
+                                }
+                                if (dt == null && appel.liste_ori_rdv[i].Appel_date != "00:00")
+                                {
+                                    dt = DateTime.ParseExact(appel.liste_ori_rdv[i].Date, "MM-dd HH:mm", null);
+                                }
+                            }
+                        }
+                        if (dt == null)
+                        {
+                            dt = new();
+                        }
+
+                        Appels newAppel = new Appels
+                        {
+                            appel = Reader2["appel_no"].ToString(),
+                            no_conn = appel.no_conn,
+                            dt = dt.Value,
+                            remorque = appel.remorque,
+                            liste_ori_cancel = appel.liste_ori_cancel,
+                            liste_ori_sout = appel.liste_ori_sout,
+                            value_ori_sout = appel.value_ori_sout,
+                            value_ori_comm = appel.value_ori_comm,
+                            liste_appel_id_cue = appel.liste_appel_id_cue,
+                            value_ori_ville = appel.value_ori_ville,
+                            liste_ori_ville = appel.liste_ori_ville,
+                            liste_ori = appel.liste_ori,//20220901
+                            value_ori_statut = appel.value_ori_statut,
+                            liste_ori_statut = appel.liste_ori_statut,
+                            liste_ori_rdv = appel.liste_ori_rdv,
+                            value_ori_rdv = appel.value_ori_rdv,
+                            Remarque = appel.Remarque,
+                            cli = appel.cli,
+                        };
+                        int nb = GridData_Rdv.Count;
+                        int j = nb - 1;
+                        while (j >= 0)
+                        {
+                            if (GridData_Rdv[j].appel == appel_no)
+                            {
+                                //if (liste_o.Count > 0 || liste_d.Count > 0)
+                                //{
+                                //update
+                                GridData_Rdv[j] = newAppel;
+                                //}
+                                //else
+                                //{
+                                //    //delete
+                                //    GridData_Rdv.RemoveAt(j);
+                                //}
+                            }
+                            j--;
+                        }
+                    }
+                    catch (Exception ss)
+                    {
+                        MessagesToast.ErrorToast("Dispatch.update_appel_voy ss: " + ss.ToString());
+                    }
+                }
+                Reader2.Close();
+                conn2.Close(); conn2.Dispose(); conn2 = null;
+                StateHasChanged();
+                if (DataGrid_Rdv.Columns != null)
+                {
+                    DataGrid_Rdv.Refresh();
+                }
+
+                MAINClass.write_log("Dispatch.update_appel_voy end");
+                await UpdateAppelVoy.InvokeAsync(appel_no);
+            }
+            catch (Exception xx)
+            {
+                MessagesToast.ErrorToast("Dispatch.update_appel_voy xx: " + xx.ToString());
+            }
+        }
+        private void suppVoyage()
+        {
+            monitoring.SetButton("Supprimer Voyage"); // JSR 2021-11-18
+            string no = VoyageAppels.Count > 0 ? VoyageAppels[0].no : "";// JSR 2021-11-29
+            monitoring.AddMonitoring("voyage", no);// JSR 2021-11-29
+            bool modif = false;
+            //20210421
+            foreach (Appel appel in GridVoyage.SelectedRecords)
+            {
+                MAINClass.suivi_voyages(Tex, appel.id, "appel_supp", "1", "0", default_oper, appel.no, appel.seq);
+                modif = true;
+                update_appel_voy(appel.no);
+            }
+
+            if (modif)
+            {
+                MessagesToast.show_message("MODIFICATION");
+            }
+            DialogChoixAppel.HideAsync();
+            filtrerRecherche = false;
+            //20210514 load();
+        }
+        private void modifVoyage()
+        {
+            //return;
+            monitoring.SetButton("Modifier Voyage"); // JSR 2021-11-18
+            string no = VoyageAppels.Count > 0 ? VoyageAppels[0].no : "";
+            monitoring.AddMonitoring("voyage", no);// JSR 2021-11-29
+            bool modif = false, sout_change = false;
+            string appel_no = "";//20210514
+            const int FINLIV = 7;
+            const int FINCUE = 4;
+            foreach (Appel appel in VoyageAppels)
+            {
+                appel_no = appel.no;//20210514
+                SqlCommand command;
+                SqlDataReader Reader;
+                SqlConnection conn = new SqlConnection(Tex);
+                String sql;
+                Clad clad = new Clad();
+                sql = "select * from voyages(nolock) where Appel_id=" + appel.id;
+                conn.Open();
+                command = new SqlCommand(sql, conn);
+                Reader = command.ExecuteReader();
+                if (Reader.Read())
+                {
+                    if (!Convert.ToBoolean(Reader["Appel_ver"]))
+                    {
+                        if (appel.type != null)
+                        {
+                            if (appel.type == "LIV" || appel.type == "CUE")
+                            {
+                                MAINClass.suivi_voyages(Tex, appel.id, "ck_switch", "0", "1", default_oper, appel.no, appel.seq);
+                                MAINClass.suivi_voyages(Tex, appel.id, "appel_ck_switch_avancer", "0", "1", default_oper, appel.no, appel.seq);
+                            }
+                            else if (appel.type == "Drop" || appel.type == "Hook")
+                            {
+                                MAINClass.suivi_voyages(Tex, appel.id, "ck_switch", "0", "1", default_oper, appel.no, appel.seq);
+                                MAINClass.suivi_voyages(Tex, appel.id, "appel_ck_switch_avancer", "1", "0", default_oper, appel.no, appel.seq);
+                            }
+                            else if (appel.type == "Switch")
+                            {
+                                MAINClass.suivi_voyages(Tex, appel.id, "ck_switch", "1", "0", default_oper, appel.no, appel.seq);
+                                MAINClass.suivi_voyages(Tex, appel.id, "appel_ck_switch_avancer", "0", "1", default_oper, appel.no, appel.seq);
+                            }
+                        }
+                        //20210422 -PB-
+                        //if (appel.chauf_four == Resources.SfResources.Driver)
+                        if (appel.chauf_four == Resources.SfResources.Driver && Convert.ToInt32(appel.statut_no) <= 2)
+                        {
+                            //20210423 -PB-
+                            if (appel.sout_no != "" && appel.sout_no != "0" && val_Sout(appel.sout_no, Convert.ToBoolean(MAINClass.aff_rs(Tex, "appel_voy", "appel_mat_danger", "appel_no", appel.no))))//20210526 if (appel.sout_no != "" && appel.sout_no != "0" && val_Sout(appel.sout_no))
+                            {
+                                if (Reader["appel_seq_sout"].ToString() == "0") // ADM 20210705
+                                {
+                                    int seq = MAINClass.GetSequence(Convert.ToInt32(appel.sout_no), Reader["appel_dt_deb"].ToString(), Tex);//20210804 modif pas appel_dt_deb dans SQL alors prendre la valeur dans SQL !!! MAINClass.GetSequence(Convert.ToInt32(appel.sout_no), appel.dt_hr_deb.ToString("yyyyMMdd"), Tex);
+                                    MAINClass.suivi_voyages(Tex, Reader["Appel_id"].ToString(), "appel_seq_sout", seq.ToString(), Reader["appel_seq_sout"].ToString(), default_oper, appel.no, Reader["Appel_seq"].ToString());
+                                }
+                                MAINClass.suivi_voyages(Tex, appel.id, "appel_four", "0", Reader["Appel_four"].ToString(), default_oper, appel.no, appel.seq);//20210623 -PB-
+                                MAINClass.suivi_voyages(Tex, appel.id, "appel_sout", appel.sout_no, Reader["Appel_sout"].ToString(), default_oper, appel.no, appel.seq);
+                                if (appel.statut_no != "0" && appel.sout_no != Reader["Appel_sout"].ToString())
+                                {
+                                    appel_hor_voy.Add(new id_val() { id = appel.id, ident = appel.sout_no, texte = Reader["appel_dt_deb"].ToString(), emp = appel.compte });
+                                    sout_change = true;
+                                }
+
+                                MAINClass.suivi_voy_appel_no(Tex, "appel_four", "0", Reader["Appel_four"].ToString(), default_oper, appel.no);//20210511
+                            }
+                        }
+                        else if (appel.chauf_four == Resources.SfResources.Providers)
+                        {
+                            //20210423 -PB-
+                            if (appel.fournisseur != "" && appel.fournisseur != "0")
+                            {
+                                MAINClass.suivi_voyages(Tex, appel.id, "appel_sout", "0", Reader["Appel_sout"].ToString(), default_oper, appel.no, appel.seq);
+                                MAINClass.suivi_voyages(Tex, appel.id, "appel_four", appel.fournisseur, Reader["Appel_four"].ToString(), default_oper, appel.no, appel.seq);
+                                MAINClass.suivi_voy_appel_no(Tex, "appel_four", appel.fournisseur, Reader["Appel_four"].ToString(), default_oper, appel.no);//20210511
+                            }
+                        }
+                        if (appel.secteur == Resources.SfResources.None)
+                        {
+                            appel.secteur = "0";
+                        }
+                        MAINClass.suivi_voyages(Tex, appel.id, "appel_Secteur", appel.secteur, Reader["appel_Secteur"].ToString(), default_oper, appel.no, appel.seq);
+                        if (appel.remorque == "")//20210427 if (appel.remorque == Resources.SfResources.None)
+                        {
+                            appel.remorque = "0";
+                        }
+                        if (Convert.ToInt32(Reader["Appel_statut"]) != FINCUE && Convert.ToInt32(Reader["Appel_statut"]) != FINLIV) //JSR 2022-03-28
+                        {
+                            MAINClass.suivi_voyages(Tex, Reader["Appel_id"].ToString(), "Appel_remorque", appel.remorque, Reader["Appel_remorque"].ToString(), default_oper, appel.no, Reader["Appel_seq"].ToString());
+                        }
+
+                        if (((appel.type == "CUE" || appel.type == "Hook") && appel.statut_no != "5" && appel.statut_no != "6" && appel.statut_no != "7") || (appel.type != "CUE" && appel.type != "Hook" && appel.statut_no != "1" && appel.statut_no != "3" && appel.statut_no != "4"))
+                        {
+                            MAINClass.suivi_voyages(Tex, appel.id, "appel_statut", appel.statut_no, Reader["Appel_statut"].ToString(), default_oper, appel.no, appel.seq);
+                            if (appel.statut_no == "2" && Reader["Appel_statut"].ToString() == "1" && !String.IsNullOrEmpty(appel.sout_no) && appel.sout_no != "0")//20220607 -PB-
+                            {
+                                using (SqlConnection cnx = new(Tex))
+                                {
+                                    cnx.Open();
+                                    SqlCommand sqlCommand = new("insert into mobile_execute(commande,sout,dt) values('update voyages set appel_vu=0,appel_statut=2 where id_server=" + appel.id + "',@soutno," + DateTime.Now.ToString("yyyyMMdd") + ")", cnx);
+                                    sqlCommand.Parameters.AddWithValue("@soutno", appel.sout_no);
+                                    sqlCommand.ExecuteNonQuery();
+                                    cnx.Close();
+                                }
+                            }
+                        }
+                        if (appel.statut_no == "0")
+                        {
+                            MAINClass.suivi_voyages(Tex, appel.id, "appel_sout", "0", appel.sout_no, default_oper, appel.no, appel.seq);
+                        }
+                    }
+                }
+                conn.Close(); conn.Dispose(); conn = null;//ADM Optimisation IIS 20201104
+            }
+            foreach (Appel appel in VoyageAppels)
+            {
+                if (appel.seq == "0" && VoyageAppels.Count == 2 && appel.statut_no == "0" && !appel.verif)
+                {
+                    string sql = "select * from voyages(NOLOCK)  where Appel_supp=0 and Appel_no=@id;";
+                    SqlConnection conn2 = new SqlConnection(Tex);
+                    conn2.Open();
+                    SqlCommand command2 = new SqlCommand(sql, conn2);
+                    command2.Parameters.AddWithValue("@id", appel.no);
+                    SqlDataReader reader2 = command2.ExecuteReader();
+                    while (reader2.Read())
+                    {
+                        MAINClass.suivi_voyages(Tex, reader2["Appel_id"].ToString(), "Appel_statut", "0", reader2["Appel_statut"].ToString(), default_oper, appel.no, reader2["Appel_seq"].ToString());
+                        MAINClass.suivi_voyages(Tex, reader2["Appel_id"].ToString(), "Appel_sout", "0", reader2["Appel_sout"].ToString(), default_oper, appel.no, reader2["Appel_seq"].ToString());
+                        MAINClass.suivi_voyages(Tex, reader2["Appel_id"].ToString(), "Appel_hor", "0", reader2["Appel_hor"].ToString(), default_oper, appel.no, reader2["Appel_seq"].ToString());
+                    }
+                    conn2.Close(); conn2.Dispose(); conn2 = null;
+                }
+            }
+            //valid??
+            foreach (Appel appel in GridVoyage.SelectedRecords)
+            {
+
+                SqlCommand command;
+                SqlDataReader Reader;
+                SqlConnection conn = new SqlConnection(Tex);
+                String sql;
+                Clad clad = new Clad();
+                sql = "select * from voyages(nolock) where Appel_id=" + appel.id;
+                conn.Open();
+                command = new SqlCommand(sql, conn);
+                Reader = command.ExecuteReader();
+                if (Reader.Read())
+                {
+                    if (!Convert.ToBoolean(Reader["Appel_ver"]))
+                    {
+                        if (currentDate != null && currentDate.Value != appel.appel_date)
+                        {
+                            if (Reader["Appel_statut"].ToString() == "0" || Reader["Appel_statut"].ToString() == "1" || Reader["Appel_statut"].ToString() == "2" || Reader["Appel_statut"].ToString() == "5")//20211013 -PB-
+                            {
+                                int seq = MAINClass.GetSequence(Convert.ToInt32(Reader["Appel_sout"].ToString()), currentDate.Value.ToString("yyyyMMdd"), Tex);//20210804 prends sout de SQL a cet endroit car ne sait pas s'il va changer MAINClass.GetSequence(Convert.ToInt32(appel.sout_no), currentDate.Value.ToString("yyyyMMdd"), Tex); // ADM 20210705
+                                MAINClass.suivi_voyages(Tex, Reader["Appel_id"].ToString(), "appel_seq_sout", seq.ToString(), Reader["appel_seq_sout"].ToString(), default_oper, appel.no, Reader["Appel_seq"].ToString());
+
+                                MAINClass.suivi_voyages(Tex, appel.id, "appel_date", currentDate.Value.ToString("yyyyMMdd"), appel.appel_date.ToString("yyyyMMdd"), default_oper, appel.no, appel.seq);
+                                //if (Reader["Appel_statut"].ToString() == "0" || Reader["Appel_statut"].ToString() == "1" || Reader["Appel_statut"].ToString() == "2" || Reader["Appel_statut"].ToString() == "5")//20211013 -PB-
+                                //{
+                                MAINClass.suivi_voyages(Tex, appel.id, "Appel_dt_deb", currentDate.Value.ToString("yyyyMMdd"), appel.dt_hr_deb.ToString("yyyyMMdd"), default_oper, appel.no, appel.seq);
+                                MAINClass.suivi_voyages(Tex, appel.id, "Appel_dt_fin", currentDate.Value.ToString("yyyyMMdd"), appel.dt_hr_fin.ToString("yyyyMMdd"), default_oper, appel.no, appel.seq);
+                                //}
+                                //20210804
+                                appel.appel_date = currentDate.Value;
+                                appel.dt_hr_deb = currentDate.Value;
+                                appel.dt_hr_fin = currentDate.Value;
+
+                                modif = true;
+                            }
+                        }
+                        //20210422 -PB-
+                        if (Toolbox_Chauffeur && Convert.ToInt32(Reader["Appel_statut"]) <= 2)
+                        {
+                            if (choixChauffeur != "" && choixChauffeur != null && currentChauffeur != "" && currentChauffeur != null && currentChauffeur != "0" && choixChauffeur != Resources.SfResources.New && val_Sout(MAINClass.extract2(currentChauffeur, 1, " "), Convert.ToBoolean(MAINClass.aff_rs(Tex, "appel_voy", "appel_mat_danger", "appel_no", appel.no))))//20210526 if (choixChauffeur != "" && choixChauffeur != null && currentChauffeur != "" && currentChauffeur != null && currentChauffeur != "0" && choixChauffeur != Resources.SfResources.New && val_Sout(MAINClass.extract2(currentChauffeur, 1, " ")))
+                            {
+                                if (choixChauffeur == Resources.SfResources.Preassign_Driver)
+                                {
+                                    MAINClass.suivi_voy_appel_no(Tex, "appel_four", "0", Reader["Appel_four"].ToString(), default_oper, appel.no);//20210623 -PB-
+                                    MAINClass.suivi_voyages(Tex, appel.id, "appel_four", "0", Reader["Appel_four"].ToString(), default_oper, appel.no, appel.seq);
+                                    //20211007 -PB-
+                                    if (appel.type == "CUE" || appel.type == "Hook") { MAINClass.suivi_voyages(Tex, appel.id, "appel_statut", "1", Reader["Appel_statut"].ToString(), default_oper, appel.no, appel.seq); }
+                                    else { MAINClass.suivi_voyages(Tex, appel.id, "appel_statut", "5", Reader["Appel_statut"].ToString(), default_oper, appel.no, appel.seq); }
+                                    MAINClass.suivi_voyages(Tex, appel.id, "appel_sout", MAINClass.extract2(currentChauffeur, 1, " "), Reader["Appel_sout"].ToString(), default_oper, appel.no, appel.seq);//20210512 MAINClass.suivi_voyages(Tex, appel.id, "appel_sout", currentChauffeur, Reader["Appel_sout"].ToString(), default_oper, appel.no, appel.seq);
+                                    modif = true;
+                                    sout_change = true;
+                                    appel_hor_voy.Add(new id_val() { id = appel.id, ident = MAINClass.extract2(currentChauffeur, 1, " "), texte = appel.appel_date.ToString("yyyyMMdd"), emp = appel.compte });
+                                }
+                                else if (choixChauffeur == Resources.SfResources.Assign_Driver)
+                                {
+                                    //20210512
+                                    if (Reader["appel_sout"].ToString() != MAINClass.extract2(currentChauffeur, 1, " ") || Reader["Appel_statut"].ToString() == "1")
+                                    {
+                                        int seq = MAINClass.GetSequence(Convert.ToInt32(MAINClass.extract2(currentChauffeur, 1, " ")), appel.dt_hr_deb.ToString("yyyyMMdd"), Tex);
+                                        MAINClass.suivi_voy_appel_no(Tex, "appel_four", "0", Reader["Appel_four"].ToString(), default_oper, appel.no);//20210623 -PB-
+                                        MAINClass.suivi_voyages(Tex, appel.id, "appel_four", "0", Reader["Appel_four"].ToString(), default_oper, appel.no, appel.seq);
+                                        MAINClass.suivi_voyages(Tex, appel.id, "appel_sout", MAINClass.extract2(currentChauffeur, 1, " "), Reader["Appel_sout"].ToString(), default_oper, appel.no, appel.seq);
+                                        MAINClass.suivi_voyages(Tex, Reader["Appel_id"].ToString(), "appel_seq_sout", seq.ToString(), Reader["appel_seq_sout"].ToString(), default_oper, appel.no, Reader["Appel_seq"].ToString());
+                                    }
+                                    //if (Reader["appel_sout"].ToString() != currentChauffeur || Reader["Appel_statut"].ToString() == "1")
+                                    //{
+                                    //    int seq = MAINClass.GetSequence(Convert.ToInt32(currentChauffeur), appel.dt_hr_deb.ToString("yyyyMMdd"), Tex);
+                                    //    MAINClass.suivi_voyages(Tex, appel.id, "appel_sout", currentChauffeur, Reader["Appel_sout"].ToString(), default_oper, appel.no, appel.seq);
+                                    //    MAINClass.suivi_voyages(Tex, Reader["Appel_id"].ToString(), "appel_seq_sout", seq.ToString(), Reader["appel_seq_sout"].ToString(), default_oper, appel.no, Reader["Appel_seq"].ToString());
+                                    //}
+
+                                    MAINClass.suivi_voyages(Tex, appel.id, "appel_statut", "2", Reader["Appel_statut"].ToString(), default_oper, appel.no, appel.seq);
+                                    if (Reader["Appel_statut"].ToString() == "1" && !String.IsNullOrEmpty(currentChauffeur) && currentChauffeur != "0")//20220607 -PB-
+                                    {
+                                        using (SqlConnection cnx = new(Tex))
+                                        {
+                                            cnx.Open();
+                                            SqlCommand sqlCommand = new("insert into mobile_execute(commande,sout,dt) values('update voyages set appel_vu=0,appel_statut=2 where id_server=" + appel.id + "',@soutno," + DateTime.Now.ToString("yyyyMMdd") + ")", cnx);
+                                            sqlCommand.Parameters.AddWithValue("@soutno", MAINClass.extract2(currentChauffeur, 1, " "));
+                                            sqlCommand.ExecuteNonQuery();
+                                            cnx.Close();
+                                        }
+                                    }
+                                    modif = true;
+                                    sout_change = true;
+                                    appel_hor_voy.Add(new id_val() { id = appel.id, ident = MAINClass.extract2(currentChauffeur, 1, " "), texte = appel.appel_date.ToString("yyyyMMdd"), emp = appel.compte });
+                                }
+
+
+                            }
+                            else
+                            {
+                                if ((currentChauffeur != null && currentChauffeur == "0") || (choixChauffeur != null && choixChauffeur == Resources.SfResources.New))
+                                {
+                                    MAINClass.suivi_voyages(Tex, appel.id, "appel_statut", "0", Reader["Appel_statut"].ToString(), default_oper, appel.no, appel.seq);
+                                    MAINClass.suivi_voy_appel_no(Tex, "appel_four", "0", Reader["Appel_four"].ToString(), default_oper, appel.no);//20210623 -PB-
+                                    MAINClass.suivi_voyages(Tex, appel.id, "appel_four", "0", Reader["Appel_four"].ToString(), default_oper, appel.no, appel.seq);
+                                    MAINClass.suivi_voyages(Tex, appel.id, "appel_sout", MAINClass.extract2(MAINClass.pasvide(currentChauffeur), 1, " "), Reader["Appel_sout"].ToString(), default_oper, appel.no, appel.seq);//20210512 MAINClass.suivi_voyages(Tex, appel.id, "appel_sout", currentChauffeur, Reader["Appel_sout"].ToString(), default_oper, appel.no, appel.seq);
+                                    if (appel.seq == "0" && VoyageAppels.Count == 2)
+                                    {
+                                        sql = "select * from voyages(NOLOCK)  where Appel_supp=0 and Appel_no=@id;";
+                                        SqlConnection conn2 = new SqlConnection(Tex);
+                                        conn2.Open();
+                                        SqlCommand command2 = new SqlCommand(sql, conn2);
+                                        command2.Parameters.AddWithValue("@id", appel.no);
+                                        SqlDataReader reader2 = command2.ExecuteReader();
+                                        while (reader2.Read())
+                                        {
+                                            MAINClass.suivi_voyages(Tex, reader2["Appel_id"].ToString(), "Appel_statut", "0", reader2["Appel_statut"].ToString(), default_oper, appel.no, reader2["Appel_seq"].ToString());
+                                            MAINClass.suivi_voyages(Tex, reader2["Appel_id"].ToString(), "Appel_sout", "0", reader2["Appel_sout"].ToString(), default_oper, appel.no, reader2["Appel_seq"].ToString());
+                                            MAINClass.suivi_voyages(Tex, reader2["Appel_id"].ToString(), "Appel_hor", "0", reader2["Appel_hor"].ToString(), default_oper, appel.no, reader2["Appel_seq"].ToString());
+
+                                        }
+                                        conn2.Close(); conn2.Dispose(); conn2 = null;
+                                    }
+                                    modif = true;
+                                }
+
+                            }
+                        }
+                        else
+                        {
+                            //20210604 -PB-
+                            if ((choixFournisseur != "" && choixFournisseur != null && currentFournisseur != "" && currentFournisseur != null && currentFournisseur != Resources.SfResources.None))
+                            {
+                                if (choixFournisseur == Resources.SfResources.Assign_Provider)
+                                {
+                                    MAINClass.suivi_voyages(Tex, appel.id, "appel_sout", "0", Reader["Appel_sout"].ToString(), default_oper, appel.no, appel.seq);
+                                    MAINClass.suivi_voyages(Tex, appel.id, "appel_four", currentFournisseur, Reader["Appel_four"].ToString(), default_oper, appel.no, appel.seq);
+                                    MAINClass.suivi_voyages(Tex, appel.id, "appel_statut", "2", Reader["appel_statut"].ToString(), default_oper, appel.no, appel.seq);//20210607 -PB-
+                                    MAINClass.suivi_voy_appel_no(Tex, "appel_four", currentFournisseur, Reader["Appel_four"].ToString(), default_oper, appel.no);//20210511
+                                }
+                                else if (choixFournisseur == Resources.SfResources.Preassign_Provider)
+                                {
+                                    MAINClass.suivi_voyages(Tex, appel.id, "appel_sout", "0", Reader["Appel_sout"].ToString(), default_oper, appel.no, appel.seq);
+                                    MAINClass.suivi_voyages(Tex, appel.id, "appel_four", currentFournisseur, Reader["Appel_four"].ToString(), default_oper, appel.no, appel.seq);
+                                    if (appel.type == "CUE")
+                                    {
+                                        MAINClass.suivi_voyages(Tex, appel.id, "appel_statut", "1", Reader["appel_statut"].ToString(), default_oper, appel.no, appel.seq);//20210607 -PB-
+                                    }
+                                    else if (appel.type == "LIV")
+                                    {
+                                        MAINClass.suivi_voyages(Tex, appel.id, "appel_statut", "5", Reader["appel_statut"].ToString(), default_oper, appel.no, appel.seq);//20210607 -PB-
+                                    }
+                                    MAINClass.suivi_voy_appel_no(Tex, "appel_four", currentFournisseur, Reader["Appel_four"].ToString(), default_oper, appel.no);//20210511
+                                }
+                                else
+                                {
+                                    MAINClass.suivi_voyages(Tex, appel.id, "appel_sout", "0", Reader["Appel_sout"].ToString(), default_oper, appel.no, appel.seq);
+                                    MAINClass.suivi_voyages(Tex, appel.id, "appel_four", "0", Reader["Appel_four"].ToString(), default_oper, appel.no, appel.seq);
+                                    MAINClass.suivi_voyages(Tex, appel.id, "appel_statut", "0", Reader["appel_statut"].ToString(), default_oper, appel.no, appel.seq);//20210607 -PB-
+                                    MAINClass.suivi_voy_appel_no(Tex, "appel_four", "0", Reader["Appel_four"].ToString(), default_oper, appel.no);//20210511
+                                }
+                            }
+                            //20210604 -PB-
+                            //MAINClass.suivi_voyages(Tex, appel.id, "appel_four", appel.fournisseur, Reader["Appel_four"].ToString(), default_oper, appel.no, appel.seq);
+                            //MAINClass.suivi_voy_appel_no(Tex, "appel_four", appel.fournisseur, Reader["Appel_four"].ToString(), default_oper, appel.no);//20210511
+                        }
+                        //20210622 manque remorque???
+                        if (currentRemorque != "" && currentRemorque != null && currentRemorque != Resources.SfResources.None && choixRemorque != Resources.SfResources.New)
+                        {
+                            if (choixRemorque == null) //JSR 2021-07-06
+                            {
+                                choixRemorque = Resources.SfResources.Assign_Trailer;
+                            }
+                            if (choixRemorque == Resources.SfResources.Preassign_Trailer)
+                            {
+                                MAINClass.suivi_voyages(Tex, appel.id, "appel_statut_remorque", "1", appel.statut_remorque, default_oper, appel.no, appel.seq);
+                                MAINClass.suivi_voyages(Tex, appel.id, "appel_remorque ", currentRemorque, appel.remorque, default_oper, appel.no, appel.seq);
+                                modif = true;
+                            }
+                            else if (choixRemorque == Resources.SfResources.Assign_Trailer)
+                            {
+                                MAINClass.suivi_voyages(Tex, appel.id, "appel_statut_remorque", "2", appel.statut_remorque, default_oper, appel.no, appel.seq);
+                                MAINClass.suivi_voyages(Tex, appel.id, "appel_remorque", currentRemorque, appel.remorque, default_oper, appel.no, appel.seq);
+                                modif = true;
+                            }
+                        }
+                        else
+                        {
+                            if ((choixRemorque != null && choixRemorque == "") || (choixRemorque != null && choixRemorque == Resources.SfResources.New))//20210427 if ((choixRemorque != null && choixRemorque == Resources.SfResources.None) || (choixRemorque != null && choixRemorque == Resources.SfResources.New))
+                            {
+                                MAINClass.suivi_voyages(Tex, appel.id, "appel_statut_remorque", "0", appel.statut_remorque, default_oper, appel.no, appel.seq);
+                                MAINClass.suivi_voyages(Tex, appel.id, "appel_remorque", "0", appel.remorque, default_oper, appel.no, appel.seq);
+                                modif = true;
+                            }
+                        }
+                        if (currentDispatch != "" && currentDispatch != null)
+                        {
+                            MAINClass.suivi_voyages(Tex, appel.id, "appel_Secteur", currentDispatch, appel.secteur, default_oper, appel.no, appel.seq);
+                            modif = true;
+                        }
+
+                    }
+                }
+                conn.Close(); conn.Dispose(); conn = null;//ADM Optimisation IIS 20201104
+
+            }
+            if (modif)
+            {
+                MessagesToast.show_message("MODIFICATION");
+            }
+            if (sout_change)
+            {
+                chaffeurHoraire();
+            }
+            DialogChoixAppel.HideAsync();
+            //filtrerRecherche = false;//20210423
+            update_appel_voy(appel_no);
+        }
+        private void annulerChoixVoyage()
+        {
+            monitoring.SetBtnCloseDialog(); // JSR 2021-11-18
+            monitoring.AddMonitoring();// JSR 2021-11-18
+            DialogChoixAppel.HideAsync();
+        }
+        private void annulerChoixVoyageEmpl()
+        {
+            monitoring.SetBtnCloseDialog(); // JSR 2021-11-18
+            monitoring.AddMonitoring();// JSR 2021-11-18
+            DialogChoixAppelEmpl.HideAsync();
+            GridVoyage.ClearSelectionAsync();
+            GridVoyage.Refresh();
+            currentLiv = new Appel();
+        }
+        private async Task setAddressTimerDispatch()// JSR 2021-06-10
+        {
+            InputTimerDispatch = new System.Timers.Timer(500);
+            InputTimerDispatch.Elapsed += OnTimedEventDispatch;
+            InputTimerDispatch.AutoReset = false;
+            InputTimerDispatch.Enabled = true;
+        }
+        private async void OnTimedEventDispatch(Object source, ElapsedEventArgs e) // JSR 2021-06-10
+        {
+            this.InvokeAsync(() => this.InputTimerDispatch.Stop());
+            this.InvokeAsync(() => this.changeAdressValueDispatch());
+        }
+        private async Task changeAdressValueDispatch() // JSR 2021-06-10
+        {
+            try
+            {
+                // AvancerClad.formatted_address = AddressValueDispatch; JSR 2021-06-17 Cause input lag
+                InputTimerDispatch.Stop();
+                Annuaire Annuaire = new Annuaire(Tex);
+                ListAdresseDispatch = await Annuaire.getSuggestedAdresse(AddressValueDispatch, false);
+                //await AvncCombo.ShowPopup();        //JSR 2021-06-15        
+                StateHasChanged();
+            }
+            catch (Exception xx)
+            {
+                MessagesToast.ErrorToast(xx.ToString());
+            }
+        }
+
+
+        protected override async Task OnAfterRenderAsync(bool firstRender)
+        {
+
+            //20200612
+            if (firstRender && await sessionStorage.GetItemAsync<bool>("connected") && await sessionStorage.GetItemAsync<bool>("Répartition"))
+            {
+                monitoring = new Monitoring(); // JSr 2021-11-18
+                Console.WriteLine("00:00:00 Debut du Load Dispatch "); // ADM 2021-10-12 Check Temps load
+                oper_super = await sessionStorage.GetItemAsync<bool>("oper_super");  //20200618 -FA-
+                default_oper = await sessionStorage.GetItemAsync<string>("oper_no");  //20200618 -FA-
+                client_no = await sessionStorage.GetItemAsync<int>("cli_no");//20200625
+                Tex = ConnectionBuilder.GetConnection(client_no);//JSR 2022-04-22
+                monitoring.Page = "Dispatch";
+                monitoring.Oper = default_oper;
+                monitoring.SetUpMonitoring(Tex); // JSR 2021-11-23
+                monitoring.AddPageLoadMonitoring();// JSr 2021-11-19
+
+                load_Chauffeur();
+                load_Liste_client();
+                load_TableRepart();
+                load_Fournisseur();
+                load_choixAppel();
+                SetOrdreRDV();
+                await donner_permission(oper_super);
+
+                loadRDV();
+                await RefreshGrid();
+                StateHasChanged();
+
+
+            }
+        }
+    }
+}
